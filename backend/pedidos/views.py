@@ -24,6 +24,7 @@ class ClienteViewSet(viewsets.ModelViewSet):
 
 
 class PedidoViewSet(viewsets.ModelViewSet):
+    http_method_names = ['get', 'post', 'head', 'options']
     queryset = Pedido.objects.all().prefetch_related('detalles', 'historial')
     serializer_class = PedidoSerializer
 

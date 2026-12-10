@@ -1,6 +1,9 @@
-from decimal import Decimal
+from collections import Counter
+from decimal import Decimal, ROUND_HALF_UP
+from uuid import uuid4
 from django.db import transaction
-from django.utils import timezone
+from django.db.models import F
+from django.utils.timezone import localdate
 from rest_framework import serializers
 from .models import Articulo, Cliente, Pedido, PedidoDetalle, PedidoHistorial, EstadoPedido
 
@@ -21,9 +24,7 @@ class PedidoDetalleSerializer(serializers.ModelSerializer):
     class Meta:
         model = PedidoDetalle
         fields = ['PedDetCod', 'PedCod', 'ArtCod', 'ArtNom', 'DetCan', 'DetPreUni', 'DetSubLin']
-        extra_kwargs = {
-            'PedCod': {'read_only': True}
-        }
+        read_only_fields = ['PedDetCod', 'PedCod', 'ArtNom', 'DetPreUni', 'DetSubLin']
 
 
 class PedidoHistorialSerializer(serializers.ModelSerializer):
@@ -36,7 +37,7 @@ class PedidoHistorialSerializer(serializers.ModelSerializer):
 
 
 class PedidoSerializer(serializers.ModelSerializer):
-    detalles = PedidoDetalleSerializer(many=True, required=False)
+    detalles = PedidoDetalleSerializer(many=True, allow_empty=False, max_length=100)
     historial = PedidoHistorialSerializer(many=True, read_only=True)
 
     class Meta:
@@ -60,51 +61,72 @@ class PedidoSerializer(serializers.ModelSerializer):
             'historial',
         ]
 
-    def validate_PedSolCod(self, value):
-        if self.instance is None and Pedido.objects.filter(PedSolCod=value).exists():
-            raise serializers.ValidationError(
-                f"RE_PedAltaIdem: Ya existe un pedido con el token {value}."
-            )
-        return value
+        read_only_fields = [
+            'PedCod', 'PedFecEmi', 'PedSubTot', 'PedIgvImp', 'PedTotImp',
+            'PedEstAct', 'PedRegIns', 'PedRegAct',
+        ]
+        extra_kwargs = {'PedSolCod': {'validators': []}}
 
+    @transaction.atomic
     def create(self, validated_data):
-        detalles_data = validated_data.pop('detalles', [])
-        
-        with transaction.atomic():
-            pedido = Pedido.objects.create(**validated_data)
+        detalles = validated_data.pop('detalles')
+        cantidades = Counter()
+        for detalle in detalles:
+            if detalle['DetCan'] <= 0:
+                raise serializers.ValidationError({'detalles': 'La cantidad debe ser positiva.'})
+            cantidades[detalle['ArtCod']] += detalle['DetCan']
 
-            # Crear líneas de detalle (I1T_PEDIDO_DET) y actualizar stock en Almacén
-            for idx, det in enumerate(detalles_data):
-                det_cod = det.get('PedDetCod') or f"{pedido.PedCod}-D{idx+1:02d}"
-                PedidoDetalle.objects.create(
-                    PedDetCod=det_cod,
-                    PedCod=pedido,
-                    ArtCod=det['ArtCod'],
-                    ArtNom=det['ArtNom'],
-                    DetCan=det['DetCan'],
-                    DetPreUni=det['DetPreUni'],
-                    DetSubLin=det['DetSubLin'],
-                )
+        pedido, creado = Pedido.objects.get_or_create(
+            PedSolCod=validated_data['PedSolCod'],
+            defaults={
+                **validated_data, 'PedCod': f'PED-{uuid4().hex}',
+                'PedFecEmi': localdate(), 'PedSubTot': 0, 'PedIgvImp': 0, 'PedTotImp': 0,
+            },
+        )
+        if not creado:
+            cantidades_guardadas = Counter()
+            for detalle in pedido.detalles.all():
+                cantidades_guardadas[detalle.ArtCod] += detalle.DetCan
+            if cantidades != cantidades_guardadas or any(
+                getattr(pedido, campo) != valor for campo, valor in validated_data.items()
+            ):
+                raise serializers.ValidationError({'PedSolCod': 'Token usado con otros datos.'})
+            return pedido
 
-                # Descuento de stock en artículo si existe
-                try:
-                    articulo = Articulo.objects.get(ArtCod=det['ArtCod'])
-                    articulo.ArtStkDis = max(Decimal('0.00'), articulo.ArtStkDis - Decimal(str(det['DetCan'])))
-                    articulo.save()
-                except Articulo.DoesNotExist:
-                    pass
+        if pedido.MonCod != 'PEN':
+            raise serializers.ValidationError({'MonCod': 'La moneda admitida es PEN.'})
+        if not Cliente.objects.filter(CliCod=pedido.CliCod, CliEstReg='A').exists():
+            raise serializers.ValidationError({'CliCod': 'El cliente debe existir y estar activo.'})
 
-            # Registro atómico inicial en el historial de estados (RE_PedAltaAtom)
-            PedidoHistorial.objects.create(
-                HisEstCod=f"HIS-{timezone.now().strftime('%Y%m%d%H%M%S')}-{pedido.PedCod}",
-                PedCod=pedido,
-                HisEstAnt=None,
-                HisEstNue=EstadoPedido.REGISTRADO,
-                HisEstMot="Registro inicial del pedido virtual (RE_PedAltaAtom)",
-                HisRegIns=pedido.PedRegIns or timezone.now(),
-                HisRegAct=pedido.PedRegAct or 'frontend_web',
+        subtotal = Decimal('0')
+        lineas = []
+        for codigo, cantidad in sorted(cantidades.items()):
+            articulos = Articulo.objects.filter(
+                pk=codigo, ArtEstReg='A', ArtStkDis__gte=cantidad, ArtPreUni__gte=0,
             )
+            if not articulos.update(ArtStkDis=F('ArtStkDis') - cantidad):
+                raise serializers.ValidationError({'detalles': f'Stock insuficiente o articulo invalido: {codigo}.'})
+            articulo = Articulo.objects.get(pk=codigo)
+            importe = (articulo.ArtPreUni * cantidad).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+            subtotal += importe
+            lineas.append(PedidoDetalle(
+                PedDetCod=f'DET-{uuid4().hex}', PedCod=pedido, ArtCod=codigo,
+                ArtNom=articulo.ArtNom, DetCan=cantidad, DetPreUni=articulo.ArtPreUni,
+                DetSubLin=importe,
+            ))
 
+        pedido.PedSubTot = subtotal
+        pedido.PedIgvImp = (subtotal * Decimal('0.18')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        pedido.PedTotImp = subtotal + pedido.PedIgvImp
+        if pedido.PedTotImp > Decimal('9999999999.99'):
+            raise serializers.ValidationError({'detalles': 'El importe supera el limite admitido.'})
+
+        PedidoDetalle.objects.bulk_create(lineas)
+        pedido.save(update_fields=['PedSubTot', 'PedIgvImp', 'PedTotImp'])
+        PedidoHistorial.objects.create(
+            HisEstCod=f'HIS-{uuid4().hex}', PedCod=pedido, HisEstNue=EstadoPedido.REGISTRADO,
+            HisEstMot='Registro inicial del pedido virtual', HisRegAct=pedido.PedRegAct,
+        )
         return pedido
 
 
