@@ -66,3 +66,21 @@ python manage.py poblar_datos
 | **GET** | `/api/pedidos/{id}/estados/` | Historial de auditoría de estados del pedido | RF-08 |
 | **GET** | `/api/articulos/` | Catálogo de artículos y stock en almacén | RF-01, RF-09 |
 | **GET** | `/api/clientes/` | Maestro de clientes y validación de estado activo | `RE_CliEst` |
+
+### Configuración local en Windows
+
+Usa Python 3.13 y Node.js 20 o superior. Desde backend, crea el entorno con
+py -3.13 -m venv .venv e instala requirements.txt con el Python de ese entorno.
+Copia .env.example a .env. Para PostgreSQL, crea una base y un rol con permiso de
+creación de tablas, completa POSTGRES_DB, POSTGRES_USER y las demás variables,
+y ejecuta los comandos desde backend con .venv\Scripts\python.exe.
+
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+    .\.venv\Scripts\python.exe manage.py migrate
+    .\.venv\Scripts\python.exe manage.py poblar_datos
+    .\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000
+
+Con POSTGRES_DB vacío, el backend usa SQLite para desarrollo. En otra terminal,
+desde frontend, usa npm.cmd ci y npm.cmd run dev. El comando de pruebas es
+.\.venv\Scripts\python.exe manage.py test. Para ejecutarlo con PostgreSQL el rol
+necesita permiso para crear la base temporal de pruebas.
