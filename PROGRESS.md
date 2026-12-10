@@ -22,3 +22,11 @@ interno y restricciones únicas. El prototipo admite una referencia por tipo y
 por pedido. Los módulos propietarios todavía deben confirmar el contrato final.
 Pendientes: conciliación de diccionarios, servicios reales, simulación detallada
 de fallos externos, prueba PostgreSQL concurrente, navegador y sustentación.
+
+## Evidencias y sustentación
+
+- Se revisaron las nueve fuentes y se creó docs/CONCILIACION_DICCIONARIOS.md con identificación y trazabilidad.
+- Se completó el recorrido Edge con base local desechable. Se corrigió un fallo CSRF visto en el inicio de sesión real y se repitió con éxito.
+- GitHub Actions completó el trabajo con PostgreSQL 16 y la prueba concurrente. El enlace está en deliverables/04_evidencias/pruebas/Navegador.md.
+- El material académico está en deliverables. Incluye carátula, informe de una cara más portada, presentación editable de 20 diapositivas, guion general, ocho guiones, diagramas y guía de demo.
+- La grabación del MP4 queda a cargo de los integrantes. Las integraciones y la conciliación de contratos reales siguen pendientes. La demo verifica confirmaciones locales.
