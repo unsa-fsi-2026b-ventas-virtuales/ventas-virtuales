@@ -1,9 +1,14 @@
-from django.utils import timezone
-from rest_framework import viewsets, status
-from rest_framework.decorators import action
+from django.conf import settings
+from django.contrib.auth import logout
+from django.db.models import Count, Sum
+from django.views.decorators.csrf import ensure_csrf_cookie
+from rest_framework import filters, viewsets
+from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
-from .models import Articulo, Cliente, Pedido, PedidoHistorial, EstadoPedido
+from .models import Articulo, Cliente, Pedido, EstadoPedido
+from .services import cambiar_estado
 from .serializers import (
     ArticuloSerializer,
     ClienteSerializer,
@@ -13,17 +18,22 @@ from .serializers import (
 )
 
 
-class ArticuloViewSet(viewsets.ModelViewSet):
+class ArticuloViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsAdminUser]
     queryset = Articulo.objects.all()
     serializer_class = ArticuloSerializer
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['ArtCod', 'ArtNom']
 
 
-class ClienteViewSet(viewsets.ModelViewSet):
+class ClienteViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsAdminUser]
     queryset = Cliente.objects.all()
     serializer_class = ClienteSerializer
 
 
 class PedidoViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAdminUser]
     http_method_names = ['get', 'post', 'head', 'options']
     queryset = Pedido.objects.all().prefetch_related('detalles', 'historial')
     serializer_class = PedidoSerializer
@@ -37,46 +47,46 @@ class PedidoViewSet(viewsets.ModelViewSet):
             serializer = PedidoHistorialSerializer(historial, many=True)
             return Response(serializer.data)
 
-        # POST: Cambio de estado / Trazabilidad
         serializer = CambioEstadoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
-        nuevo_estado = serializer.validated_data['HisEstNue']
-        motivo = serializer.validated_data.get('HisEstMot', '').strip()
-
-        # Validación RE_HisAnul: anulación exige motivo
-        if nuevo_estado == EstadoPedido.ANULADO and not motivo:
-            return Response(
-                {"error": "RE_HisAnul: La anulación exige registrar un motivo obligatorio."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        estado_anterior = pedido.PedEstAct
-        pedido.PedEstAct = nuevo_estado
-        pedido.save(update_fields=['PedEstAct'])
-
-        # Determinar actor según módulo de origen
-        actor = 'admin_ventas'
-        if nuevo_estado == EstadoPedido.PAGADO:
-            actor = 'srv_caja'
-        elif nuevo_estado == EstadoPedido.RESERVADO:
-            actor = 'srv_almacen'
-        elif nuevo_estado in [EstadoPedido.EN_ENVIO, EstadoPedido.ENTREGADO]:
-            actor = 'srv_distribucion'
-
-        historial_entry = PedidoHistorial.objects.create(
-            HisEstCod=f"HIS-{timezone.now().strftime('%Y%m%d%H%M%S')}-{pedido.PedCod}",
-            PedCod=pedido,
-            HisEstAnt=estado_anterior,
-            HisEstNue=nuevo_estado,
-            HisEstMot=motivo or f"Transición a {nuevo_estado}",
-            HisRegIns=timezone.now(),
-            HisRegAct=actor,
-        )
+        actor = request.user.get_username()[:50]
+        pedido, evento = cambiar_estado(pedido.pk, serializer.validated_data, actor)
 
         return Response({
-            "mensaje": f"Estado del pedido {pedido.PedCod} actualizado a {nuevo_estado}.",
-            "PedCod": pedido.PedCod,
-            "PedEstAct": pedido.PedEstAct,
-            "historial": PedidoHistorialSerializer(historial_entry).data
-        }, status=status.HTTP_200_OK)
+            'PedCod': pedido.PedCod,
+            'PedEstAct': pedido.PedEstAct,
+            'historial': PedidoHistorialSerializer(evento).data if evento else None,
+        })
+
+
+@ensure_csrf_cookie
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def sesion(request):
+    return Response({'usuario': request.user.get_username(), 'simulada': settings.INTEGRACION_SIMULADA})
+
+
+@api_view(['POST'])
+@permission_classes([IsAdminUser])
+def cerrar_sesion(request):
+    logout(request)
+    return Response(status=204)
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def indicadores(request):
+    estados = {
+        fila['PedEstAct']: fila['cantidad']
+        for fila in Pedido.objects.values('PedEstAct').annotate(cantidad=Count('pk'))
+    }
+    completados = Pedido.objects.filter(
+        PedEstAct=EstadoPedido.ENTREGADO, referencias__RefTip='COMPROBANTE',
+    )
+    ingresos = completados.aggregate(total=Sum('PedTotImp'))
+    estados[EstadoPedido.ENTREGADO] = completados.count()
+    return Response({
+        'total': Pedido.objects.count(),
+        'estados': estados,
+        'ingresos_completados': format(ingresos['total'] or 0, '.2f'),
+    })

@@ -6,28 +6,30 @@ import type {
   ItemCarrito,
   EstadoPedido,
 } from './types';
-import {
-  api,
-  MOCK_ARTICULOS,
-  MOCK_CLIENTES,
-  MOCK_PEDIDOS_INICIALES,
-} from './api';
+import { api } from './api';
 
 export function App() {
   const [pestana, setPestana] = useState<'catalogo' | 'carrito' | 'pedidos'>('catalogo');
-  const [modoConexion, setModoConexion] = useState<'API' | 'LOCAL'>('LOCAL');
+  const [sesion, setSesion] = useState<{ usuario: string; simulada: boolean } | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [referenciaPago, setReferenciaPago] = useState('');
+  const [montoPago, setMontoPago] = useState('');
+  const [resumen, setResumen] = useState<{
+    total: number; estados: Record<string, number>; ingresos_completados: string;
+  } | null>(null);
 
   // Estados de datos maestros y transaccionales
-  const [articulos, setArticulos] = useState<I1M_ARTICULO[]>(MOCK_ARTICULOS);
-  const [clientes] = useState<I1M_CLIENTE[]>(MOCK_CLIENTES);
-  const [pedidos, setPedidos] = useState<I1T_PEDIDO[]>(MOCK_PEDIDOS_INICIALES);
+  const [articulos, setArticulos] = useState<I1M_ARTICULO[]>([]);
+  const [clientes, setClientes] = useState<I1M_CLIENTE[]>([]);
+  const [pedidos, setPedidos] = useState<I1T_PEDIDO[]>([]);
   const [carrito, setCarrito] = useState<ItemCarrito[]>([]);
 
   // Formulario de Registro de Pedido (I1T_PEDIDO)
-  const [cliCod, setCliCod] = useState<string>('CLI-001');
+  const [cliCod, setCliCod] = useState<string>('');
   const [medCod, setMedCod] = useState<'TRANSFERENCIA' | 'TARJETA' | 'BILLETERA'>('TRANSFERENCIA');
   const [docTipCod, setDocTipCod] = useState<'01' | '03'>('01');
-  const [pedDirEnt, setPedDirEnt] = useState<string>(MOCK_CLIENTES[0].CliDirEnt);
+  const [pedDirEnt, setPedDirEnt] = useState<string>('');
   const [pedSolCod, setPedSolCod] = useState<string>(() => `SOL-${Date.now()}`);
 
   // Mensajes de feedback y modal de estado
@@ -36,21 +38,43 @@ export function App() {
   const [nuevoEstado, setNuevoEstado] = useState<EstadoPedido>('PAGADO');
   const [motivoEstado, setMotivoEstado] = useState<string>('');
 
-  // Intentar cargar desde el backend Django al iniciar
+  const cargarIndicadores = async () => {
+    const { data } = await api.get('/indicadores/');
+    setResumen(data);
+  };
+
+  const refrescarCatalogo = async () => {
+    const { data } = await api.get<I1M_ARTICULO[]>('/articulos/');
+    setArticulos(data);
+  };
+
   useEffect(() => {
-    const cargarDesdeBackend = async () => {
+    const cargar = async () => {
       try {
-        const res = await api.get('/pedidos/');
-        if (Array.isArray(res.data)) {
-          setPedidos(res.data);
-          setModoConexion('API');
+        const { data } = await api.get('/sesion/');
+        setSesion(data);
+        const [pedidosApi, clientesApi] = await Promise.all([
+          api.get<I1T_PEDIDO[]>('/pedidos/'), api.get<I1M_CLIENTE[]>('/clientes/'),
+          refrescarCatalogo(), cargarIndicadores(),
+        ]);
+        setPedidos(pedidosApi.data);
+        setClientes(clientesApi.data);
+        const cliente = clientesApi.data.find((item) => item.CliEstReg === 'A');
+        if (cliente) {
+          setCliCod(cliente.CliCod);
+          setPedDirEnt(cliente.CliDirEnt);
+          setDocTipCod(cliente.DocIdeTip === '6' ? '01' : '03');
         }
-      } catch {
-        // Si el backend de Django no está levantado aún, funciona en modo local sin fallar
-        setModoConexion('LOCAL');
+      } catch (error) {
+        const respuesta = error as { response?: { status: number } };
+        setErrorCarga(respuesta.response?.status === 403
+          ? 'Inicia sesión con un usuario administrador.'
+          : 'No se pudieron cargar los datos de Django.');
+      } finally {
+        setCargando(false);
       }
     };
-    cargarDesdeBackend();
+    void cargar();
   }, []);
 
   // Actualizar dirección por defecto al cambiar de cliente
@@ -235,27 +259,12 @@ export function App() {
       ],
     };
 
-    let pedidoRegistrado = nuevoPedido;
     try {
-      if (modoConexion === 'API') {
-        const res = await api.post<I1T_PEDIDO>('/pedidos/', nuevoPedido);
-        pedidoRegistrado = res.data;
-        setPedidos((actuales) => [
-          res.data, ...actuales.filter((pedido) => pedido.PedCod !== res.data.PedCod),
-        ]);
-      } else {
-        // Descontar stock local y guardar pedido
-        setArticulos(
-          articulos.map((art) => {
-            const enCarrito = carrito.find((c) => c.articulo.ArtCod === art.ArtCod);
-            if (!enCarrito) return art;
-            const nuevoStock = (parseFloat(art.ArtStkDis) - enCarrito.cantidad).toFixed(2);
-            return { ...art, ArtStkDis: nuevoStock };
-          })
-        );
-        setPedidos([nuevoPedido, ...pedidos]);
-      }
-
+      const { data: pedidoRegistrado } = await api.post<I1T_PEDIDO>('/pedidos/', nuevoPedido);
+      setPedidos((actuales) => [
+        pedidoRegistrado, ...actuales.filter((pedido) => pedido.PedCod !== pedidoRegistrado.PedCod),
+      ]);
+      void Promise.allSettled([refrescarCatalogo(), cargarIndicadores()]);
       setCarrito([]);
       setPedSolCod(`SOL-${Date.now()}`);
       setPedidoSeleccionado(pedidoRegistrado);
@@ -287,39 +296,17 @@ export function App() {
       return;
     }
 
-    const ahoraISO = new Date().toISOString();
-    const nuevoEvento = {
-      HisEstCod: `HIS-${Date.now()}`,
-      PedCod: pedidoSeleccionado.PedCod,
-      HisEstAnt: pedidoSeleccionado.PedEstAct,
-      HisEstNue: nuevoEstado,
-      HisEstMot:
-        motivoEstado.trim() || `Cambio a ${nuevoEstado} notificado por integración ERP`,
-      HisRegIns: ahoraISO,
-      HisRegAct:
-        nuevoEstado === 'PAGADO'
-          ? 'srv_caja_ingresos'
-          : nuevoEstado === 'RESERVADO'
-          ? 'srv_almacen'
-          : nuevoEstado === 'EN_ENVIO' || nuevoEstado === 'ENTREGADO'
-          ? 'srv_distribucion'
-          : 'admin_ventas',
-    };
-
     try {
-      if (modoConexion === 'API') {
-        await api.post(`/pedidos/${pedidoSeleccionado.PedCod}/estados/`, {
-          HisEstNue: nuevoEstado,
-          HisEstMot: nuevoEvento.HisEstMot,
-        });
-      }
-
-      const pedidoActualizado: I1T_PEDIDO = {
-        ...pedidoSeleccionado,
-        PedEstAct: nuevoEstado,
-        historial: [...pedidoSeleccionado.historial, nuevoEvento],
-      };
-
+      const ruta = '/pedidos/' + pedidoSeleccionado.PedCod + '/';
+      await api.post(ruta + 'estados/', {
+        HisEstNue: nuevoEstado,
+        HisEstMot: motivoEstado,
+        ...(nuevoEstado === 'PAGADO' ? { RefExt: referenciaPago, Monto: montoPago } : {}),
+      });
+      const { data: pedidoActualizado } = await api.get<I1T_PEDIDO>(ruta);
+      setReferenciaPago('');
+      setMontoPago('');
+      void Promise.allSettled([refrescarCatalogo(), cargarIndicadores()]);
       setPedidos(
         pedidos.map((p) =>
           p.PedCod === pedidoSeleccionado.PedCod ? pedidoActualizado : p
@@ -331,8 +318,10 @@ export function App() {
         tipo: 'ok',
         msg: `Estado del pedido ${pedidoSeleccionado.PedCod} actualizado a ${nuevoEstado} (Registrado en I1T_PEDIDO_EST_HIS).`,
       });
-    } catch {
-      setAlerta({ tipo: 'error', msg: 'No se pudo actualizar el estado del pedido.' });
+    } catch (error) {
+      const respuesta = (error as { response?: { data?: Record<string, string | string[]> } }).response;
+      const mensaje = Object.values(respuesta?.data ?? {}).flat().join(' ');
+      setAlerta({ tipo: 'error', msg: mensaje || 'No se pudo actualizar el pedido.' });
     }
   };
 
@@ -355,8 +344,30 @@ export function App() {
     }
   };
 
+  if (cargando || !sesion || errorCarga) {
+    return (
+      <main className="mx-auto mt-16 max-w-md rounded-xl bg-white p-8 shadow">
+        <h1 className="text-xl font-bold text-slate-900">ERP Ventas Virtuales</h1>
+        <p className="my-4">{cargando ? 'Cargando…' : errorCarga}</p>
+        {!cargando && <a className="text-violet-700 underline" href="/admin/login/?next=/">Iniciar sesión</a>}
+      </main>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
+      {resumen && (
+        <section aria-label="Indicadores" className="mx-auto flex max-w-6xl flex-wrap gap-4 bg-violet-50 px-5 py-3 text-sm">
+          <strong>Pedidos: {resumen.total}</strong>
+          <span>Por pagar: {resumen.estados.REGISTRADO ?? 0}</span>
+          <span>Pagados: {(resumen.estados.PAGADO ?? 0) + (resumen.estados.RESERVADO ?? 0) + (resumen.estados.EN_ENVIO ?? 0) + (resumen.estados.ENTREGADO ?? 0)}</span>
+          <span>En envío: {resumen.estados.EN_ENVIO ?? 0}</span>
+          <span>Completados: {resumen.estados.ENTREGADO ?? 0}</span>
+          <span>Anulados: {resumen.estados.ANULADO ?? 0}</span>
+          <span>Ingresos completados: S/ {resumen.ingresos_completados}</span>
+        </section>
+      )}
+
       {/* Barra superior institucional UNSA */}
       <header className="bg-[#5b141d] text-white shadow-md">
         <div className="max-w-7xl mx-auto px-4 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -371,7 +382,11 @@ export function App() {
 
           <div className="flex items-center gap-3">
             <span className="text-xs px-2.5 py-1 rounded bg-black/30 border border-white/20">
-              Modo: {modoConexion === 'API' ? 'Conectado a Django API' : 'Demo Local (Diccionario I1T_*)'}
+              {sesion.simulada ? 'Integraciones simuladas' : 'Integraciones deshabilitadas'} · {sesion.usuario}
+              <button className="ml-3 underline" onClick={async () => {
+                try { await api.post('/salir/'); window.location.reload(); }
+                catch { setAlerta({ tipo: 'error', msg: 'No se pudo cerrar la sesión.' }); }
+              }}>Cerrar sesión</button>
             </span>
             <nav className="flex bg-black/25 p-1 rounded-lg">
               <button
@@ -815,6 +830,20 @@ export function App() {
                       <option value="ANULADO">ANULADO (Exige motivo - RE_HisAnul)</option>
                     </select>
 
+                    {nuevoEstado === 'PAGADO' && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <label>Referencia simulada
+                          <input required maxLength={100} value={referenciaPago}
+                            className="w-full rounded border px-2 py-1"
+                            onChange={(e) => setReferenciaPago(e.target.value)} />
+                        </label>
+                        <label>Importe en soles
+                          <input required type="number" min="0.01" step="0.01" value={montoPago}
+                            className="w-full rounded border px-2 py-1"
+                            onChange={(e) => setMontoPago(e.target.value)} />
+                        </label>
+                      </div>
+                    )}
                     <input
                       type="text"
                       value={motivoEstado}
