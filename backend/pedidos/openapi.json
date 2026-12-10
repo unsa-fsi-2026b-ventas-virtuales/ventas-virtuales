@@ -1,0 +1,1298 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ERP Ingresos — Ventas Virtuales",
+    "version": "1.0.0",
+    "description": "Contrato de la API local. Las operaciones de socios externos son simuladas y sus contratos definitivos requieren validación. Inicia sesión en el ERP del mismo origen. Swagger añade el token CSRF en cada escritura. Usa datos ficticios."
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "security": [
+    {
+      "sesion": []
+    }
+  ],
+  "paths": {
+    "/acceso/": {
+      "get": {
+        "summary": "Obtener cookie CSRF",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "acceso": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Iniciar sesión de operador",
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-CSRFToken",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "usuario": {
+                    "type": "string"
+                  },
+                  "clave": {
+                    "type": "string",
+                    "format": "password"
+                  }
+                },
+                "required": [
+                  "usuario",
+                  "clave"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "usuario": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada inválida"
+          },
+          "401": {
+            "description": "Credenciales incorrectas"
+          },
+          "403": {
+            "description": "CSRF inválido"
+          }
+        }
+      }
+    },
+    "/salir/": {
+      "post": {
+        "summary": "Cerrar sesión",
+        "parameters": [
+          {
+            "name": "X-CSRFToken",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sesión cerrada"
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          }
+        }
+      }
+    },
+    "/sesion/": {
+      "get": {
+        "summary": "Consultar sesión",
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "usuario": {
+                      "type": "string"
+                    },
+                    "simulada": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          }
+        }
+      }
+    },
+    "/vitrina/": {
+      "get": {
+        "summary": "Consultar catálogo público sin stock exacto",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "ArtCod": {
+                        "type": "string"
+                      },
+                      "ArtNom": {
+                        "type": "string"
+                      },
+                      "ArtPreUni": {
+                        "type": "string",
+                        "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                      },
+                      "categoria": {
+                        "type": "string"
+                      },
+                      "imagen_url": {
+                        "type": "string"
+                      },
+                      "disponible": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/articulos/": {
+      "get": {
+        "summary": "Consultar catálogo operativo",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Articulo"
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        },
+                        "next": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "previous": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Articulo"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          },
+          "404": {
+            "description": "Página inexistente"
+          }
+        }
+      },
+      "post": {
+        "summary": "Crear artículo en modo simulado",
+        "parameters": [
+          {
+            "name": "X-CSRFToken",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ArtCod": {
+                    "type": "string"
+                  },
+                  "ArtNom": {
+                    "type": "string"
+                  },
+                  "ArtPreUni": {
+                    "type": "string",
+                    "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                  },
+                  "ArtStkDis": {
+                    "type": "string",
+                    "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                  },
+                  "UniMedCod": {
+                    "type": "string"
+                  },
+                  "ArtEstReg": {
+                    "enum": [
+                      "A",
+                      "I"
+                    ]
+                  },
+                  "categoria": {
+                    "type": "string"
+                  },
+                  "imagen_url": {
+                    "type": "string",
+                    "description": "URL HTTPS o texto vacío."
+                  }
+                },
+                "required": [
+                  "ArtCod",
+                  "ArtNom",
+                  "ArtPreUni",
+                  "ArtStkDis",
+                  "ArtEstReg"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Articulo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada inválida"
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          }
+        }
+      }
+    },
+    "/articulos/{codigo}/": {
+      "get": {
+        "summary": "Consultar artículo",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Articulo"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          },
+          "404": {
+            "description": "Artículo inexistente"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Editar o archivar artículo en modo simulado",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRFToken",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ArtCod": {
+                    "type": "string"
+                  },
+                  "ArtNom": {
+                    "type": "string"
+                  },
+                  "ArtPreUni": {
+                    "type": "string",
+                    "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                  },
+                  "ArtStkDis": {
+                    "type": "string",
+                    "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                  },
+                  "UniMedCod": {
+                    "type": "string"
+                  },
+                  "ArtEstReg": {
+                    "enum": [
+                      "A",
+                      "I"
+                    ]
+                  },
+                  "categoria": {
+                    "type": "string"
+                  },
+                  "imagen_url": {
+                    "type": "string",
+                    "description": "URL HTTPS o texto vacío."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Articulo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada inválida"
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          },
+          "404": {
+            "description": "Artículo inexistente"
+          }
+        }
+      }
+    },
+    "/clientes/": {
+      "get": {
+        "summary": "Consultar clientes del equipo",
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "CliCod": {
+                            "type": "string"
+                          },
+                          "CliNom": {
+                            "type": "string"
+                          },
+                          "DocIdeTip": {
+                            "type": "string"
+                          },
+                          "CliDocNum": {
+                            "type": "string"
+                          },
+                          "CliCor": {
+                            "type": "string"
+                          },
+                          "CliDirEnt": {
+                            "type": "string"
+                          },
+                          "CliEstReg": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        },
+                        "next": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "previous": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "CliCod": {
+                                "type": "string"
+                              },
+                              "CliNom": {
+                                "type": "string"
+                              },
+                              "DocIdeTip": {
+                                "type": "string"
+                              },
+                              "CliDocNum": {
+                                "type": "string"
+                              },
+                              "CliCor": {
+                                "type": "string"
+                              },
+                              "CliDirEnt": {
+                                "type": "string"
+                              },
+                              "CliEstReg": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          },
+          "404": {
+            "description": "Página inexistente"
+          }
+        },
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ]
+      }
+    },
+    "/pedidos/": {
+      "get": {
+        "summary": "Consultar pedidos",
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Estado"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Pedido"
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        },
+                        "next": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "previous": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Pedido"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros inválidos"
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          },
+          "404": {
+            "description": "Página inexistente"
+          }
+        }
+      },
+      "post": {
+        "summary": "Registrar o recuperar un pedido mediante su token",
+        "parameters": [
+          {
+            "name": "X-CSRFToken",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "PedSolCod": {
+                    "type": "string"
+                  },
+                  "CliCod": {
+                    "type": "string"
+                  },
+                  "MonCod": {
+                    "enum": [
+                      "PEN"
+                    ]
+                  },
+                  "MedCod": {
+                    "enum": [
+                      "TRANSFERENCIA",
+                      "TARJETA",
+                      "BILLETERA"
+                    ]
+                  },
+                  "DocTipCod": {
+                    "enum": [
+                      "01",
+                      "03"
+                    ]
+                  },
+                  "PedDirEnt": {
+                    "type": "string"
+                  },
+                  "detalles": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "ArtCod": {
+                          "type": "string"
+                        },
+                        "DetCan": {
+                          "type": "string",
+                          "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                        }
+                      },
+                      "required": [
+                        "ArtCod",
+                        "DetCan"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "PedSolCod",
+                  "CliCod",
+                  "MedCod",
+                  "DocTipCod",
+                  "PedDirEnt",
+                  "detalles"
+                ]
+              },
+              "example": {
+                "PedSolCod": "demo-swagger-01",
+                "CliCod": "CLI-001",
+                "MonCod": "PEN",
+                "MedCod": "TRANSFERENCIA",
+                "DocTipCod": "01",
+                "PedDirEnt": "Demo Arequipa",
+                "detalles": [
+                  {
+                    "ArtCod": "ART-001",
+                    "DetCan": "2.00"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pedido"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validación de cliente, stock o importe"
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          },
+          "503": {
+            "description": "Reserva indisponible"
+          }
+        }
+      }
+    },
+    "/pedidos/{codigo}/": {
+      "get": {
+        "summary": "Consultar pedido y trazabilidad",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pedido"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          },
+          "404": {
+            "description": "Pedido inexistente"
+          }
+        }
+      }
+    },
+    "/pedidos/{codigo}/estados/": {
+      "get": {
+        "summary": "Consultar historial del pedido",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Evento"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          }
+        }
+      },
+      "post": {
+        "summary": "Aplicar transición de estado",
+        "parameters": [
+          {
+            "name": "codigo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRFToken",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "HisEstNue": {
+                    "$ref": "#/components/schemas/Estado"
+                  },
+                  "HisEstMot": {
+                    "type": "string"
+                  },
+                  "RefExt": {
+                    "type": "string"
+                  },
+                  "Monto": {
+                    "type": "string",
+                    "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                  }
+                },
+                "required": [
+                  "HisEstNue"
+                ]
+              },
+              "examples": {
+                "PAGADO": {
+                  "value": {
+                    "HisEstNue": "PAGADO",
+                    "Monto": "118.00",
+                    "RefExt": "DEMO-118-01"
+                  }
+                },
+                "RESERVADO": {
+                  "value": {
+                    "HisEstNue": "RESERVADO"
+                  }
+                },
+                "EN_ENVIO": {
+                  "value": {
+                    "HisEstNue": "EN_ENVIO"
+                  }
+                },
+                "ENTREGADO": {
+                  "value": {
+                    "HisEstNue": "ENTREGADO"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "PedCod": {
+                      "type": "string"
+                    },
+                    "PedEstAct": {
+                      "$ref": "#/components/schemas/Estado"
+                    },
+                    "historial": {
+                      "type": "object",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Transición o pago inválido"
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          },
+          "422": {
+            "description": "Cobro simulado rechazado"
+          },
+          "503": {
+            "description": "Integración indisponible"
+          }
+        }
+      }
+    },
+    "/indicadores/": {
+      "get": {
+        "summary": "Consultar indicadores filtrados",
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Estado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "estados": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "ingresos_completados": {
+                      "type": "string",
+                      "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                    },
+                    "ventas_diarias": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "fecha": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "importe": {
+                            "type": "string",
+                            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                          }
+                        }
+                      }
+                    },
+                    "productos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "codigo": {
+                            "type": "string"
+                          },
+                          "unidades": {
+                            "type": "string",
+                            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                          },
+                          "importe": {
+                            "type": "string",
+                            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros inválidos"
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          }
+        }
+      }
+    },
+    "/reportes/pedidos.csv": {
+      "get": {
+        "summary": "Descargar pedidos filtrados",
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "estado",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Estado"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros inválidos"
+          },
+          "403": {
+            "description": "Sesión o permisos insuficientes"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sesion": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "sessionid"
+      }
+    },
+    "schemas": {
+      "Articulo": {
+        "type": "object",
+        "properties": {
+          "ArtCod": {
+            "type": "string"
+          },
+          "ArtNom": {
+            "type": "string"
+          },
+          "ArtPreUni": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+          },
+          "ArtStkDis": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+          },
+          "UniMedCod": {
+            "type": "string"
+          },
+          "ArtEstReg": {
+            "enum": [
+              "A",
+              "I"
+            ]
+          },
+          "categoria": {
+            "type": "string"
+          },
+          "imagen_url": {
+            "type": "string",
+            "description": "URL HTTPS o texto vacío."
+          }
+        }
+      },
+      "Estado": {
+        "type": "string",
+        "enum": [
+          "REGISTRADO",
+          "PAGADO",
+          "RESERVADO",
+          "EN_ENVIO",
+          "ENTREGADO",
+          "ANULADO"
+        ]
+      },
+      "Evento": {
+        "type": "object",
+        "properties": {
+          "HisEstCod": {
+            "type": "string"
+          },
+          "HisEstAnt": {
+            "type": "string",
+            "nullable": true
+          },
+          "HisEstNue": {
+            "$ref": "#/components/schemas/Estado"
+          },
+          "HisEstMot": {
+            "type": "string"
+          },
+          "HisRegIns": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "HisRegAct": {
+            "type": "string"
+          }
+        }
+      },
+      "Pedido": {
+        "type": "object",
+        "properties": {
+          "PedCod": {
+            "type": "string"
+          },
+          "PedSolCod": {
+            "type": "string"
+          },
+          "CliCod": {
+            "type": "string"
+          },
+          "PedFecEmi": {
+            "type": "string",
+            "format": "date"
+          },
+          "MonCod": {
+            "type": "string"
+          },
+          "MedCod": {
+            "type": "string"
+          },
+          "DocTipCod": {
+            "type": "string"
+          },
+          "PedDirEnt": {
+            "type": "string"
+          },
+          "PedSubTot": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+          },
+          "PedIgvImp": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+          },
+          "PedTotImp": {
+            "type": "string",
+            "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+          },
+          "PedEstAct": {
+            "$ref": "#/components/schemas/Estado"
+          },
+          "PedRegAct": {
+            "type": "string"
+          },
+          "detalles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ArtCod": {
+                  "type": "string"
+                },
+                "ArtNom": {
+                  "type": "string"
+                },
+                "DetCan": {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                },
+                "DetPreUni": {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                },
+                "DetSubLin": {
+                  "type": "string",
+                  "pattern": "^[0-9]+(\\.[0-9]{1,2})?$"
+                }
+              }
+            }
+          },
+          "historial": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Evento"
+            }
+          }
+        }
+      }
+    }
+  }
+}

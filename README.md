@@ -98,14 +98,61 @@ ventas-virtuales/
 
 ## Primeros pasos
 
-```bash
-git clone https://github.com/unsa-fsi-2026b-ventas-virtuales/ventas-virtuales.git
-cd ventas-virtuales
-git checkout develop
-```
+### Requisitos de Windows
 
-- Backend: ver [`backend/README.md`](backend/README.md) (requiere Python 3.10+ y PostgreSQL).
-- Frontend: ver [`frontend/README.md`](frontend/README.md) (requiere Node.js 20+).
+- Git para clonar el repositorio.
+- Python 3.13 con el lanzador py y soporte para entornos virtuales.
+- Node.js 20 o superior con npm.
+- PostgreSQL 16 si necesitas reproducir la base de la CI. Para una primera demostración puedes usar SQLite.
+
+Las dependencias de Django, Django REST Framework y el controlador de PostgreSQL están en backend/requirements.txt. React, TypeScript, Vite y Tailwind se instalan a partir del archivo frontend/package-lock.json.
+
+### Instalación
+
+En PowerShell, ejecuta:
+
+~~~powershell
+git clone --branch feat/entrega-ventas-virtuales https://github.com/unsa-fsi-2026b-ventas-virtuales/ventas-virtuales.git
+cd ventas-virtuales
+.\scripts\setup.ps1
+.\scripts\seed-demo.ps1
+~~~
+
+setup.ps1 crea backend/.venv, instala las dependencias, copia backend/.env.example si todavía no existe backend/.env, aplica las migraciones e instala el frontend. seed-demo.ps1 carga 13 artículos, clientes ficticios y un pedido de ejemplo. Puedes repetir la carga sin reponer las existencias de ventas ya realizadas.
+
+Para usar PostgreSQL, crea una base y un rol local. Completa POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST y POSTGRES_PORT en backend/.env y vuelve a ejecutar setup.ps1 y seed-demo.ps1. El rol necesita capacidad para crear una base temporal si vas a ejecutar las pruebas. Mantén INTEGRACION_SIMULADA=1 para la demostración. Con POSTGRES_DB vacío se selecciona SQLite. Los valores de backend/.env son personales y el archivo se excluye de Git.
+
+### Cuenta del equipo y acceso
+
+Para crear un operador en tu instalación:
+
+~~~powershell
+cd backend
+.\.venv\Scripts\python.exe manage.py createsuperuser
+cd ..
+~~~
+
+Elige tu usuario y contraseña. Cada integrante crea su propia cuenta en su base local. Si comparten una instalación, el responsable de esa base puede crear cuentas staff individuales y comunicar las credenciales por privado. El repositorio público solo incluye el ejemplo de configuración.
+
+Desde la raíz, inicia los dos servicios con un comando.
+
+~~~powershell
+.\scripts\start.ps1
+~~~
+
+Detén ambos con `.\scripts\stop.ps1`. Ambos scripts aceptan `-Servicio backend` o `-Servicio frontend`. El arranque comprueba los puertos y guarda registros locales ignorados por Git. Usa la misma carpeta para detenerlos.
+
+Entra al [panel de Ventas Virtuales](http://127.0.0.1:5173/). La [vista de tienda](http://127.0.0.1:5173/tienda) permite explorar los productos activos y ver su disponibilidad sin iniciar sesión. El equipo usa el panel para registrar pedidos asociados a clientes y simular el pago, despacho y entrega. La tienda actual es una vitrina de consulta y el registro del pedido lo realiza el operador.
+
+### Catálogo y prueba rápida
+
+- En el panel el equipo puede buscar y filtrar, crear, editar y archivar artículos de demostración. Puede guardar un enlace HTTPS a una foto. El catálogo conserva los artículos archivados para mantener su historial.
+- El panel muestra las existencias exactas y la vitrina distingue Disponible y Agotado. El catálogo real pertenece a Almacén. Con la simulación desactivada se bloquean las escrituras de artículos.
+- Para probar el flujo, agrega dos teclados de S/ 50.00 antes del IGV. El pedido suma S/ 118.00. Confirma el pago por el total con una referencia ficticia nueva, confirma la reserva, registra el despacho y confirma la entrega.
+- Para comprobar el código ejecuta .\scripts\test.ps1. Para caducar reservas pendientes de pago, ejecuta manage.py vencer_reservas desde backend con el Python de .venv.
+
+Si el navegador no puede conectarse, comprueba que ambos servicios sigan activos y que los puertos 8000 y 5173 estén disponibles. Si aparece un error al iniciar sesión, revisa la cuenta local, backend/.env y DJANGO_CSRF_TRUSTED_ORIGINS. Los comandos deben ejecutarse desde las rutas indicadas.
+
 
 ## Flujo de trabajo
 
@@ -167,3 +214,38 @@ Indicaciones detalladas para cada rol en [`docs/roles.md`](docs/roles.md).
 ---
 
 <sub>Proyecto académico · UNSA · Fundamentos de Sistemas de Información · 2026-B</sub>
+
+### Contrato y contingencias de integración
+
+El [esquema OpenAPI local](http://127.0.0.1:5173/api/esquema/) documenta las
+rutas principales. En backend/.env puedes configurar
+INTEGRACION_DEMO_INDISPONIBLES=reserva,cobro,comprobante,despacho,entrega
+con solo los servicios que quieras dejar temporalmente fuera de línea. Las
+operaciones afectadas devuelven 503. INTEGRACION_DEMO_RECHAZAR_COBRO=1
+devuelve 422 en la confirmación de pago. Reinicia Django después de cambiar
+la configuración. Retira el fallo y repite la solicitud para demostrar la
+recuperación. Cuando la simulación está desactivada, el sistema informa que
+falta un adaptador externo.
+
+Para ejecutar la prueba reproducible de navegador, instala Microsoft Edge
+y Playwright en el entorno virtual. El script inicia dos servicios en puertos
+locales aleatorios, usa una base de datos desechable y comprueba toda la venta:
+
+~~~powershell
+.\backend\.venv\Scripts\python.exe -m pip install playwright
+.\backend\.venv\Scripts\python.exe scripts\verificar-navegador.py
+~~~
+
+## Verificación por rol y demostración PostgreSQL
+
+Consulta la [matriz de ocho roles](ROLE_COVERAGE.md), el [tablero y alcance](docs/CONTROL_PRODUCTO.md), los [diagramas de ejecución](docs/ARQUITECTURA_EJECUTABLE.md) y la [demo en Swagger con JSON](docs/DEMO_API.md).
+
+Para conservar ventas manuales usa una base PostgreSQL 16 dedicada y vacía. Configura POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST y POSTGRES_PORT en backend/.env antes de ejecutar setup.ps1. Usa INTEGRACION_SIMULADA=1. Aplica la semilla y crea un operador en esa base. Reinicia los procesos tras cambiar el entorno. Una configuración sin POSTGRES_DB usa SQLite.
+
+Para verificar todo automáticamente instala Edge y Playwright como se indica arriba. Usa una cuenta de pruebas con CREATEDB y una base exclusiva para QA, sin otras ejecuciones simultáneas. Django crea y destruye su base de pruebas. El recorrido en Edge crea otra base aleatoria erp_e2e_, aplica migraciones y la elimina al terminar. Los pedidos manuales permanecen en la base configurada.
+
+~~~powershell
+.\scripts\test.ps1 -Postgres -Navegador
+~~~
+
+Sin -Navegador se ejecutan Django y la compilación. Sin -Postgres el recorrido del navegador usa SQLite temporal. El panel de pedidos pagina diez resultados por consulta. GET de clientes, artículos y pedidos admite page y page_size (máximo 100). Sin ambos parámetros conserva la lista original. El CSV y los indicadores consideran el filtro completo.
