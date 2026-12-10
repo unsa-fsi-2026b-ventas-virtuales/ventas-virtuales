@@ -235,10 +235,14 @@ export function App() {
       ],
     };
 
+    let pedidoRegistrado = nuevoPedido;
     try {
       if (modoConexion === 'API') {
-        const res = await api.post('/pedidos/', nuevoPedido);
-        setPedidos([res.data, ...pedidos]);
+        const res = await api.post<I1T_PEDIDO>('/pedidos/', nuevoPedido);
+        pedidoRegistrado = res.data;
+        setPedidos((actuales) => [
+          res.data, ...actuales.filter((pedido) => pedido.PedCod !== res.data.PedCod),
+        ]);
       } else {
         // Descontar stock local y guardar pedido
         setArticulos(
@@ -254,11 +258,11 @@ export function App() {
 
       setCarrito([]);
       setPedSolCod(`SOL-${Date.now()}`);
-      setPedidoSeleccionado(nuevoPedido);
+      setPedidoSeleccionado(pedidoRegistrado);
       setPestana('pedidos');
       setAlerta({
         tipo: 'ok',
-        msg: `Pedido ${nuevoPedCod} registrado con éxito en estado REGISTRADO. Total: S/ ${nuevoPedido.PedTotImp}`,
+        msg: `Pedido ${pedidoRegistrado.PedCod} registrado con éxito en estado REGISTRADO. Total: S/ ${pedidoRegistrado.PedTotImp}`,
       });
     } catch (err: any) {
       setAlerta({
