@@ -1,12 +1,24 @@
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from threading import Barrier
+from unittest import skipUnless
 
+from django.contrib.auth import get_user_model
+from django.db import connection, connections
+from django.test import TransactionTestCase
+from django.utils import timezone
+
+from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 
-from .models import Articulo, Cliente, Pedido
+from .models import Articulo, Cliente, Pedido, ReferenciaExterna
+from .serializers import PedidoSerializer
 
 
 class AltaPedidoTests(APITestCase):
     def setUp(self):
+        self.operador = get_user_model().objects.create_user(username='operador', is_staff=True)
+        self.client.force_login(self.operador)
         Cliente.objects.create(
             CliCod='C1', CliDocNum='12345678', DocIdeTip='1', CliNom='Demo',
         )
@@ -54,3 +66,111 @@ class AltaPedidoTests(APITestCase):
         self.datos['detalles'][0]['DetCan'] = '1.00'
         self.assertEqual(self.enviar().status_code, 400)
         self.assertEqual(Pedido.objects.count(), 1)
+
+    def cambiar(self, codigo, estado, **datos):
+        return self.client.post(
+            f'/api/pedidos/{codigo}/estados/',
+            {'HisEstNue': estado, **datos}, format='json',
+        )
+
+    def test_ciclo_integrado_simulado(self):
+        codigo = self.enviar().data['PedCod']
+        self.assertEqual(self.cambiar(codigo, 'ENTREGADO').status_code, 400)
+        self.assertEqual(self.cambiar(codigo, 'PAGADO', RefExt='P-1', Monto='119.00').status_code, 400)
+        self.assertEqual(self.cambiar(codigo, 'PAGADO', RefExt='P-1', Monto='59.00').status_code, 400)
+        self.assertEqual(self.cambiar(codigo, 'PAGADO', RefExt='P-1', Monto='118.00').status_code, 200)
+        self.assertEqual(self.cambiar(codigo, 'PAGADO', RefExt='P-1', Monto='118.00').status_code, 200)
+        for estado in ('RESERVADO', 'EN_ENVIO', 'ENTREGADO'):
+            respuesta = self.cambiar(codigo, estado)
+            self.assertEqual(respuesta.status_code, 200, respuesta.data)
+        pedido = Pedido.objects.get(pk=codigo)
+        self.assertEqual(pedido.referencias.count(), 4)
+        self.assertEqual(pedido.historial.count(), 5)
+        self.assertEqual(self.client.get('/api/indicadores/').data['ingresos_completados'], '118.00')
+
+    def test_cancelacion_libera_stock_una_vez(self):
+        codigo = self.enviar().data['PedCod']
+        self.assertEqual(self.cambiar(codigo, 'ANULADO').status_code, 400)
+        for _ in range(2):
+            self.assertEqual(self.cambiar(codigo, 'ANULADO', HisEstMot='Cliente desistió').status_code, 200)
+        self.articulo.refresh_from_db()
+        self.assertEqual(self.articulo.ArtStkDis, Decimal('2'))
+
+    def test_reserva_expirada_impide_pago(self):
+        codigo = self.enviar().data['PedCod']
+        ReferenciaExterna.objects.filter(PedCod_id=codigo).update(vence=timezone.now())
+        self.assertEqual(self.cambiar(codigo, 'PAGADO', RefExt='P-2', Monto='118.00').status_code, 400)
+
+    def test_permisos_y_sesion(self):
+        self.assertEqual(self.client.post('/api/salir/').status_code, 204)
+        self.assertEqual(self.client.get('/api/pedidos/').status_code, 403)
+        usuario = get_user_model().objects.create_user(username='visitante')
+        self.client.force_login(usuario)
+        self.assertEqual(self.enviar().status_code, 403)
+        self.assertEqual(self.client.get('/api/clientes/').status_code, 403)
+
+    def test_busqueda_catalogo(self):
+        self.assertEqual(len(self.client.get('/api/articulos/?search=demo').data), 1)
+        self.assertEqual(len(self.client.get('/api/articulos/?search=inexistente').data), 0)
+
+    def test_pago_duplicado_entre_pedidos(self):
+        self.datos['detalles'][0]['DetCan'] = '1.00'
+        primero = self.enviar().data['PedCod']
+        self.datos['PedSolCod'] = 'demo-2'
+        segundo = self.enviar().data['PedCod']
+        self.assertEqual(self.cambiar(primero, 'PAGADO', RefExt='REPETIDA', Monto='59.00').status_code, 200)
+        self.assertEqual(self.cambiar(segundo, 'PAGADO', RefExt='REPETIDA', Monto='59.00').status_code, 400)
+        self.assertEqual(Pedido.objects.get(pk=segundo).PedEstAct, 'REGISTRADO')
+
+    def test_login_correcto_e_incorrecto(self):
+        self.operador.set_password('clave-ficticia-para-test')
+        self.operador.save(update_fields=['password'])
+        self.client.logout()
+        self.assertFalse(self.client.login(username='operador', password='incorrecta'))
+        self.assertEqual(self.client.get('/api/sesion/').status_code, 403)
+        self.assertTrue(self.client.login(username='operador', password='clave-ficticia-para-test'))
+        self.assertEqual(self.client.get('/api/sesion/').data['usuario'], 'operador')
+
+    def test_comando_libera_reservas_vencidas(self):
+        from django.core.management import call_command
+
+        codigo = self.enviar().data['PedCod']
+        ReferenciaExterna.objects.filter(PedCod_id=codigo).update(vence=timezone.now())
+        call_command('vencer_reservas')
+        call_command('vencer_reservas')
+        self.articulo.refresh_from_db()
+        self.assertEqual(self.articulo.ArtStkDis, Decimal('2'))
+        self.assertEqual(Pedido.objects.get(pk=codigo).PedEstAct, 'ANULADO')
+
+
+@skipUnless(connection.vendor == 'postgresql', 'Requiere PostgreSQL')
+class ComprasConcurrentesTests(TransactionTestCase):
+    def test_dos_pedidos_compiten_por_la_ultima_unidad(self):
+        Cliente.objects.create(CliCod='C1', CliDocNum='12345678', DocIdeTip='1', CliNom='Demo')
+        Articulo.objects.create(ArtCod='A1', ArtNom='Demo', ArtPreUni=50, ArtStkDis=1)
+        inicio = Barrier(2, timeout=10)
+
+        def comprar(token):
+            try:
+                serializer = PedidoSerializer(data={
+                    'PedSolCod': token, 'CliCod': 'C1', 'MedCod': 'TRANSFERENCIA',
+                    'DocTipCod': '03', 'PedDirEnt': 'Demo',
+                    'detalles': [{'ArtCod': 'A1', 'DetCan': '1.00'}],
+                })
+                serializer.is_valid(raise_exception=True)
+                inicio.wait()
+                try:
+                    serializer.save()
+                except ValidationError as error:
+                    self.assertIn('detalles', error.detail)
+                    return 'sin stock'
+                return 'registrado'
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            resultados = list(pool.map(comprar, ('concurrente-1', 'concurrente-2')))
+
+        self.assertCountEqual(resultados, ['registrado', 'sin stock'])
+        self.assertEqual(Pedido.objects.count(), 1)
+        self.assertEqual(Articulo.objects.get(pk='A1').ArtStkDis, 0)
