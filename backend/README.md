@@ -84,3 +84,14 @@ Con POSTGRES_DB vacío, el backend usa SQLite para desarrollo. En otra terminal,
 desde frontend, usa npm.cmd ci y npm.cmd run dev. El comando de pruebas es
 .\.venv\Scripts\python.exe manage.py test. Para ejecutarlo con PostgreSQL el rol
 necesita permiso para crear la base temporal de pruebas.
+
+## Demostración con sesión
+
+Crea un operador con manage.py createsuperuser. Abre http://localhost:5173/
+después de iniciar ambos servicios. El acceso usa la sesión Django a través
+del proxy Vite. Las operaciones de la aplicación requieren un usuario staff.
+Usa un entorno local con datos ficticios y habilita INTEGRACION_SIMULADA=1.
+
+Ejecuta manage.py vencer_reservas para anular pedidos sin pago cuya reserva
+local haya vencido y devolver su stock. Si se requiere ejecución periódica,
+programa el comando en el entorno de despliegue.

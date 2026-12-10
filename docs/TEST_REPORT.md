@@ -10,3 +10,15 @@ Windows, Python 3.13, Django 5.2.20 y SQLite. La migracion inicial se aplico con
 | AP-04 | Mismo token con cantidad diferente | HTTP 400 y un solo pedido |
 
 Evidencia reproducible con manage.py test -v 2. Pendientes PostgreSQL, concurrencia real, navegador y servicios externos.
+
+## Entrega simulada
+
+La suite ejecutó 12 pruebas en SQLite. Además de AP-01 a AP-04, cubrió
+transiciones válidas e inválidas, total de pago superior o parcial, repetición
+del mismo pago, duplicación entre pedidos, cancelación con restitución, reserva
+expirada, liberación idempotente, login válido e inválido, permisos de staff,
+cierre de sesión, búsqueda e ingresos de pedidos entregados.
+
+El comando poblar_datos se ejecutó dos veces. La migración 0002 se aplicó en
+SQLite. La CI se configuró para PostgreSQL 16. El resultado de esa ejecución
+depende del runner de GitHub.

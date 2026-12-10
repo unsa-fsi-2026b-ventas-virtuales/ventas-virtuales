@@ -7,3 +7,18 @@
 - Configuración PostgreSQL y ejemplo de entorno agregados. Falta levantar PostgreSQL, aplicar migraciones allí y probar compras concurrentes.
 - Documento 4 identificado como Ventas Virtuales. Primeras diferencias registradas en docs/DATA_DICTIONARY.md. Los documentos 1 y 2 requieren lectura como Excel.
 - Pendientes prioritarios: autenticación, permisos, reservas con vencimiento, pagos, despacho, entrega, comprobantes, cierre de venta y pruebas de punta a punta. Las transiciones heredadas siguen abiertas. Pendientes también la evidencia de navegador y los entregables académicos.
+
+## Rama de entrega feat/entrega-ventas-virtuales
+
+Se reaplicaron los dos cambios previos sobre el historial original mediante
+commits nuevos con la identidad confirmada por Paola. La simulación persiste
+reservas (30 minutos), pago por el total, comprobante y despacho. La entrega
+requiere las referencias correspondientes. Las anulaciones previas al pago
+liberan existencias. El comando vencer_reservas realiza la liberación de
+reservas vencidas. Los pedidos históricos sin referencia requieren conciliación.
+
+La integración sigue siendo local. La referencia externa usa un identificador
+interno y restricciones únicas. El prototipo admite una referencia por tipo y
+por pedido. Los módulos propietarios todavía deben confirmar el contrato final.
+Pendientes: conciliación de diccionarios, servicios reales, simulación detallada
+de fallos externos, prueba PostgreSQL concurrente, navegador y sustentación.
