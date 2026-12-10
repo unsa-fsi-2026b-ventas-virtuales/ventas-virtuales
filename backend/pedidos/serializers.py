@@ -1,11 +1,13 @@
 from collections import Counter
+from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import uuid4
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F
-from django.utils.timezone import localdate
+from django.utils.timezone import localdate, now
 from rest_framework import serializers
-from .models import Articulo, Cliente, Pedido, PedidoDetalle, PedidoHistorial, EstadoPedido
+from .models import Articulo, Cliente, Pedido, PedidoDetalle, PedidoHistorial, EstadoPedido, ReferenciaExterna
 
 
 class ArticuloSerializer(serializers.ModelSerializer):
@@ -93,6 +95,8 @@ class PedidoSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({'PedSolCod': 'Token usado con otros datos.'})
             return pedido
 
+        if not settings.INTEGRACION_SIMULADA:
+            raise serializers.ValidationError({'integracion': 'No hay un adaptador de Almacén configurado.'})
         if pedido.MonCod != 'PEN':
             raise serializers.ValidationError({'MonCod': 'La moneda admitida es PEN.'})
         if not Cliente.objects.filter(CliCod=pedido.CliCod, CliEstReg='A').exists():
@@ -102,7 +106,7 @@ class PedidoSerializer(serializers.ModelSerializer):
         lineas = []
         for codigo, cantidad in sorted(cantidades.items()):
             articulos = Articulo.objects.filter(
-                pk=codigo, ArtEstReg='A', ArtStkDis__gte=cantidad, ArtPreUni__gte=0,
+                pk=codigo, ArtEstReg='A', ArtStkDis__gte=cantidad, ArtPreUni__gt=0,
             )
             if not articulos.update(ArtStkDis=F('ArtStkDis') - cantidad):
                 raise serializers.ValidationError({'detalles': f'Stock insuficiente o articulo invalido: {codigo}.'})
@@ -121,6 +125,10 @@ class PedidoSerializer(serializers.ModelSerializer):
         if pedido.PedTotImp > Decimal('9999999999.99'):
             raise serializers.ValidationError({'detalles': 'El importe supera el limite admitido.'})
 
+        pedido.referencias.create(
+            RefTip=ReferenciaExterna.Tipo.RESERVA, RefExt=f'SIM-RES-{pedido.PedCod}',
+            vence=now() + timedelta(minutes=30),
+        )
         PedidoDetalle.objects.bulk_create(lineas)
         pedido.save(update_fields=['PedSubTot', 'PedIgvImp', 'PedTotImp'])
         PedidoHistorial.objects.create(
@@ -134,3 +142,6 @@ class CambioEstadoSerializer(serializers.Serializer):
     HisEstNue = serializers.ChoiceField(choices=EstadoPedido.choices)
     HisEstMot = serializers.CharField(required=False, allow_blank=True, default='')
 
+
+    RefExt = serializers.CharField(required=False, max_length=100)
+    Monto = serializers.DecimalField(required=False, max_digits=12, decimal_places=2)

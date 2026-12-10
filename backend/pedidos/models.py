@@ -113,3 +113,24 @@ class PedidoHistorial(models.Model):
 
     def __str__(self):
         return f"{self.HisEstCod} - Pedido {self.PedCod_id}: {self.HisEstAnt} -> {self.HisEstNue}"
+
+
+class ReferenciaExterna(models.Model):
+    class Tipo(models.TextChoices):
+        RESERVA = 'RESERVA', 'Almacén'
+        PAGO = 'PAGO', 'Caja de Ingresos'
+        COMPROBANTE = 'COMPROBANTE', 'Comprobantes'
+        DESPACHO = 'DESPACHO', 'Distribución'
+
+    PedCod = models.ForeignKey(Pedido, on_delete=models.PROTECT, related_name='referencias', db_column='PedCod')
+    RefTip = models.CharField(max_length=20, choices=Tipo.choices)
+    RefExt = models.CharField(max_length=100)
+    registrado = models.DateTimeField(default=timezone.now)
+    vence = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'i1t_ref_externa'
+        constraints = [
+            models.UniqueConstraint(fields=['RefTip', 'RefExt'], name='referencia_externa_unica'),
+            models.UniqueConstraint(fields=['PedCod', 'RefTip'], name='referencia_unica_por_tipo_pedido'),
+        ]

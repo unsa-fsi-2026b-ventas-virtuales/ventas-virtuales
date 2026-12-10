@@ -101,3 +101,5 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = environ.get(
     'DJANGO_FRONTEND_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173',
 ).split(',')
+
+INTEGRACION_SIMULADA = environ.get('INTEGRACION_SIMULADA', '1' if DEBUG else '0') == '1'

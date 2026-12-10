@@ -1,13 +1,20 @@
 from decimal import Decimal
 from django.core.management.base import BaseCommand
-from django.utils import timezone
-from pedidos.models import Articulo, Cliente, Pedido, PedidoDetalle, PedidoHistorial, EstadoPedido
+from django.conf import settings
+from django.core.management.base import CommandError
+from django.db import transaction
+
+from pedidos.models import Articulo, Cliente, Pedido
+from pedidos.serializers import PedidoSerializer
 
 
 class Command(BaseCommand):
     help = "Carga datos iniciales de prueba (Clientes, Artículos y Pedido de demostración)"
 
+    @transaction.atomic
     def handle(self, *args, **options):
+        if not settings.INTEGRACION_SIMULADA:
+            raise CommandError('Activa la simulación antes de cargar datos ficticios.')
         # 1. Clientes
         clientes = [
             {
@@ -15,7 +22,7 @@ class Command(BaseCommand):
                 'DocIdeTip': '6',
                 'CliDocNum': '20601234567',
                 'CliNom': 'COMERCIAL AREQUIPA S.A.C.',
-                'CliCor': 'compras@comercialaqp.pe',
+                'CliCor': 'compras@example.invalid',
                 'CliDirEnt': 'Av. Ejército 710, Yanahuara, Arequipa',
                 'CliEstReg': 'A',
             },
@@ -24,7 +31,7 @@ class Command(BaseCommand):
                 'DocIdeTip': '1',
                 'CliDocNum': '72345678',
                 'CliNom': 'JUAN PEREZ QUISPE',
-                'CliCor': 'juan.perez@unsa.edu.pe',
+                'CliCor': 'cliente@example.invalid',
                 'CliDirEnt': 'Calle Mercaderes 215, Cercado, Arequipa',
                 'CliEstReg': 'A',
             },
@@ -33,7 +40,7 @@ class Command(BaseCommand):
                 'DocIdeTip': '1',
                 'CliDocNum': '40112233',
                 'CliNom': 'CLIENTE INACTIVO DEMO',
-                'CliCor': 'inactivo@correo.pe',
+                'CliCor': 'inactivo@example.invalid',
                 'CliDirEnt': 'Av. Venezuela s/n',
                 'CliEstReg': 'I',
             },
@@ -79,47 +86,19 @@ class Command(BaseCommand):
         ]
 
         for a in articulos:
-            Articulo.objects.update_or_create(ArtCod=a['ArtCod'], defaults=a)
+            Articulo.objects.get_or_create(ArtCod=a['ArtCod'], defaults=a)
 
-        # 3. Pedido Inicial de Demostración
-        ped_cod = 'PED-2026-0001'
-        if not Pedido.objects.filter(PedCod=ped_cod).exists():
-            pedido = Pedido.objects.create(
-                PedCod=ped_cod,
-                PedSolCod='SOL-DEMO-8812',
-                CliCod='CLI-001',
-                PedFecEmi=timezone.now().date(),
-                MonCod='PEN',
-                MedCod='TRANSFERENCIA',
-                DocTipCod='01',
-                PedDirEnt='Av. Ejército 710, Yanahuara, Arequipa',
-                PedSubTot=Decimal('100.00'),
-                PedIgvImp=Decimal('18.00'),
-                PedTotImp=Decimal('118.00'),
-                PedEstAct=EstadoPedido.REGISTRADO,
-                PedRegIns=timezone.now(),
-                PedRegAct='frontend_web',
-            )
+        Articulo.objects.get_or_create(ArtCod='ART-AGOTADO', defaults={
+            'ArtNom': 'Artículo agotado demo', 'ArtPreUni': Decimal('50.00'), 'ArtStkDis': 0,
+        })
+        if not Pedido.objects.filter(PedSolCod='SOL-DEMO-STOCK-118').exists():
+            serializer = PedidoSerializer(data={
+                'PedSolCod': 'SOL-DEMO-STOCK-118', 'CliCod': 'CLI-001', 'MonCod': 'PEN',
+                'MedCod': 'TRANSFERENCIA', 'DocTipCod': '01',
+                'PedDirEnt': 'Dirección ficticia de demostración',
+                'detalles': [{'ArtCod': 'ART-001', 'DetCan': '2.00'}],
+            })
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
 
-            PedidoDetalle.objects.create(
-                PedDetCod='DET-0001',
-                PedCod=pedido,
-                ArtCod='ART-001',
-                ArtNom='Teclado Mecánico Industrial RGB (Ejemplo PDF)',
-                DetCan=Decimal('2.00'),
-                DetPreUni=Decimal('50.00'),
-                DetSubLin=Decimal('100.00'),
-            )
-
-            PedidoHistorial.objects.create(
-                HisEstCod='HIS-0001',
-                PedCod=pedido,
-                HisEstAnt=None,
-                HisEstNue=EstadoPedido.REGISTRADO,
-                HisEstMot='Alta inicial del pedido virtual (RE_PedAltaAtom)',
-                HisRegIns=timezone.now(),
-                HisRegAct='frontend_web',
-            )
-
-        self.stdout.write(self.style.SUCCESS("Datos maestros de prueba cargados correctamente."))
-
+        self.stdout.write(self.style.SUCCESS('Datos ficticios de demostración preparados.'))
