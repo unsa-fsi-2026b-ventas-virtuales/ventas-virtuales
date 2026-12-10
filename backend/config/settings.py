@@ -1,12 +1,17 @@
+from os import environ
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-8owym-a)b$d_d4@auzt@lq0%k*16s+-qsmazo19^s)fj8%2e9p'
+load_dotenv(BASE_DIR / '.env')
 
-DEBUG = True
-
-ALLOWED_HOSTS = ['*']
+DEBUG = environ.get('DJANGO_DEBUG', '1') == '1'
+SECRET_KEY = environ.get('DJANGO_SECRET_KEY') or (
+    'django-insecure-local-demo-only' if DEBUG else environ['DJANGO_SECRET_KEY']
+)
+ALLOWED_HOSTS = environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -52,12 +57,19 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+if environ.get('POSTGRES_DB'):
+    database = {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': environ['POSTGRES_DB'],
+        'USER': environ['POSTGRES_USER'],
+        'PASSWORD': environ.get('POSTGRES_PASSWORD', ''),
+        'HOST': environ.get('POSTGRES_HOST', 'localhost'),
+        'PORT': environ.get('POSTGRES_PORT', '5432'),
     }
-}
+else:
+    database = {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'db.sqlite3'}
+
+DATABASES = {'default': database}
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -86,6 +98,6 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': None,
 }
 
-# Permitir todas las conexiones de origen para desarrollo local (React Vite en localhost:5173)
-CORS_ALLOW_ALL_ORIGINS = True
-CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOWED_ORIGINS = environ.get(
+    'DJANGO_FRONTEND_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173',
+).split(',')
