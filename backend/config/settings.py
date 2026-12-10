@@ -103,3 +103,13 @@ CORS_ALLOWED_ORIGINS = environ.get(
 ).split(',')
 
 INTEGRACION_SIMULADA = environ.get('INTEGRACION_SIMULADA', '1' if DEBUG else '0') == '1'
+
+# El proxy de desarrollo conserva el origen del navegador en solicitudes POST.
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in environ.get(
+        'DJANGO_CSRF_TRUSTED_ORIGINS',
+        ','.join(CORS_ALLOWED_ORIGINS) if DEBUG else '',
+    ).split(',')
+    if origin.strip()
+]
