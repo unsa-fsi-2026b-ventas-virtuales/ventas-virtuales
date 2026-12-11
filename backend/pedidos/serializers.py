@@ -2,6 +2,7 @@ from collections import Counter
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import uuid4
+from urllib.parse import urlsplit
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F
@@ -11,9 +12,36 @@ from .models import Articulo, Cliente, Pedido, PedidoDetalle, PedidoHistorial, E
 
 
 class ArticuloSerializer(serializers.ModelSerializer):
+    def validate_imagen_url(self, value):
+        if value and urlsplit(value).scheme != 'https':
+            raise serializers.ValidationError('Usa un enlace HTTPS para la fotografía.')
+        return value
+
+
     class Meta:
         model = Articulo
-        fields = ['ArtCod', 'ArtNom', 'UniMedCod', 'ArtPreUni', 'ArtStkDis', 'ArtEstReg']
+        fields = ['ArtCod', 'ArtNom', 'UniMedCod', 'ArtPreUni', 'ArtStkDis', 'ArtEstReg', 'imagen_url', 'categoria']
+        extra_kwargs = {
+            'ArtPreUni': {'min_value': Decimal('0.01')},
+            'ArtStkDis': {'min_value': Decimal('0')},
+            'ArtEstReg': {'required': True},
+        }
+
+    def validate_ArtEstReg(self, value):
+        if value not in {'A', 'I'}:
+            raise serializers.ValidationError('Selecciona Activo o Archivado.')
+        return value
+
+
+class VitrinaSerializer(serializers.ModelSerializer):
+    disponible = serializers.SerializerMethodField()
+
+    def get_disponible(self, articulo):
+        return articulo.ArtStkDis > 0
+
+    class Meta:
+        model = Articulo
+        fields = ['ArtCod', 'ArtNom', 'ArtPreUni', 'categoria', 'imagen_url', 'disponible']
 
 
 class ClienteSerializer(serializers.ModelSerializer):

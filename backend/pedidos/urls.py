@@ -1,6 +1,6 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import PedidoViewSet, ArticuloViewSet, ClienteViewSet, sesion, cerrar_sesion, indicadores, reporte_pedidos
+from .views import PedidoViewSet, ArticuloViewSet, ClienteViewSet, sesion, cerrar_sesion, indicadores, reporte_pedidos, acceso, vitrina
 
 router = DefaultRouter()
 router.register(r'pedidos', PedidoViewSet, basename='pedido')
@@ -9,6 +9,8 @@ router.register(r'productos', ArticuloViewSet, basename='producto')
 router.register(r'clientes', ClienteViewSet, basename='cliente')
 
 urlpatterns = [
+    path('acceso/', acceso),
+    path('vitrina/', vitrina),
     path('sesion/', sesion),
     path('salir/', cerrar_sesion),
     path('reportes/pedidos.csv', reporte_pedidos),

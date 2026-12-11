@@ -1,10 +1,15 @@
 from django.conf import settings
-from django.contrib.auth import logout
+from django.contrib.auth import authenticate, login, logout
+from django.http import JsonResponse
+from django.views.decorators.http import require_http_methods
+from json import JSONDecodeError, loads
+from django.db import transaction
 from django.db.models import Count, Sum
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
-from rest_framework.permissions import IsAdminUser
+from rest_framework.permissions import AllowAny, IsAdminUser
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from .models import Articulo, Cliente, Pedido, PedidoDetalle, EstadoPedido
@@ -12,6 +17,7 @@ from .reportes import exportar_pedidos, filtrar_pedidos
 from .services import cambiar_estado
 from .serializers import (
     ArticuloSerializer,
+    VitrinaSerializer,
     ClienteSerializer,
     PedidoSerializer,
     PedidoHistorialSerializer,
@@ -19,12 +25,59 @@ from .serializers import (
 )
 
 
-class ArticuloViewSet(viewsets.ReadOnlyModelViewSet):
+class ArticuloViewSet(viewsets.ModelViewSet):
+    http_method_names = ["get", "post", "patch", "head", "options"]
     permission_classes = [IsAdminUser]
-    queryset = Articulo.objects.all()
+    queryset = Articulo.objects.order_by('ArtNom', 'ArtCod')
     serializer_class = ArticuloSerializer
     filter_backends = [filters.SearchFilter]
-    search_fields = ['ArtCod', 'ArtNom']
+    search_fields = ['ArtCod', 'ArtNom', 'categoria']
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method in {'POST', 'PATCH'} and not settings.INTEGRACION_SIMULADA:
+            raise PermissionDenied('El módulo de Almacén controla el catálogo.')
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        return queryset.select_for_update() if self.action in {'update', 'partial_update'} else queryset
+
+    def perform_update(self, serializer):
+        if 'ArtCod' in serializer.initial_data and serializer.initial_data['ArtCod'] != serializer.instance.pk:
+            raise PermissionDenied('El código del artículo es fijo.')
+        serializer.save()
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def vitrina(request):
+    articulos = Articulo.objects.filter(ArtEstReg='A').order_by('ArtNom', 'ArtCod')
+    return Response(VitrinaSerializer(articulos, many=True).data)
+
+
+@require_http_methods(['GET', 'POST'])
+@ensure_csrf_cookie
+@csrf_protect
+def acceso(request):
+    if request.method == 'GET':
+        return JsonResponse({'acceso': 'operador'})
+    try:
+        datos = loads(request.body)
+        usuario = datos.get('usuario')
+        clave = datos.get('clave')
+        if not isinstance(usuario, str) or not isinstance(clave, str):
+            raise ValueError
+    except (JSONDecodeError, UnicodeError, AttributeError, ValueError):
+        return JsonResponse({'mensaje': 'Escribe tu usuario y contraseña.'}, status=400)
+    operador = authenticate(request, username=usuario.strip(), password=clave)
+    if operador is None or not operador.is_staff:
+        return JsonResponse({'mensaje': 'Usuario o contraseña incorrectos.'}, status=401)
+    login(request, operador)
+    return JsonResponse({'usuario': operador.get_username()})
 
 
 class ClienteViewSet(viewsets.ReadOnlyModelViewSet):

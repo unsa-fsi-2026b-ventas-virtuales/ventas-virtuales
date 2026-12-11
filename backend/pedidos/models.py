@@ -39,6 +39,8 @@ class Articulo(models.Model):
     UniMedCod = models.CharField(max_length=10, default='NIU', verbose_name="Unidad de Medida (SUNAT Tabla 6)")
     ArtPreUni = models.DecimalField(max_digits=14, decimal_places=2, verbose_name="Precio Unitario")
     ArtStkDis = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Stock Disponible")
+    imagen_url = models.URLField(max_length=500, blank=True, default='')
+    categoria = models.CharField(max_length=40, blank=True, default='')
     ArtEstReg = models.CharField(max_length=1, default='A', verbose_name="Estado de Registro (A/I)")
 
     class Meta:
