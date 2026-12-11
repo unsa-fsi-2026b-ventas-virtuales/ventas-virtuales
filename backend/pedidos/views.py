@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
 from .models import Articulo, Cliente, Pedido, EstadoPedido
+from .reportes import exportar_pedidos, filtrar_pedidos
 from .services import cambiar_estado
 from .serializers import (
     ArticuloSerializer,
@@ -37,6 +38,13 @@ class PedidoViewSet(viewsets.ModelViewSet):
     http_method_names = ['get', 'post', 'head', 'options']
     queryset = Pedido.objects.all().prefetch_related('detalles', 'historial')
     serializer_class = PedidoSerializer
+
+    def filter_queryset(self, queryset):
+        queryset = super().filter_queryset(queryset)
+        return filtrar_pedidos(queryset, self.request.query_params) if self.action == 'list' else queryset
+
+    def perform_create(self, serializer):
+        serializer.save(PedRegAct=self.request.user.get_username()[:50])
 
     @action(detail=True, methods=['post', 'get'], url_path='estados')
     def estados(self, request, pk=None):
@@ -76,17 +84,24 @@ def cerrar_sesion(request):
 @api_view(['GET'])
 @permission_classes([IsAdminUser])
 def indicadores(request):
+    pedidos = filtrar_pedidos(Pedido.objects.all(), request.query_params)
     estados = {
         fila['PedEstAct']: fila['cantidad']
-        for fila in Pedido.objects.values('PedEstAct').annotate(cantidad=Count('pk'))
+        for fila in pedidos.order_by().values('PedEstAct').annotate(cantidad=Count('pk'))
     }
-    completados = Pedido.objects.filter(
+    completados = pedidos.filter(
         PedEstAct=EstadoPedido.ENTREGADO, referencias__RefTip='COMPROBANTE',
     )
     ingresos = completados.aggregate(total=Sum('PedTotImp'))
     estados[EstadoPedido.ENTREGADO] = completados.count()
     return Response({
-        'total': Pedido.objects.count(),
+        'total': pedidos.count(),
         'estados': estados,
         'ingresos_completados': format(ingresos['total'] or 0, '.2f'),
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def reporte_pedidos(request):
+    return exportar_pedidos(request.query_params)
