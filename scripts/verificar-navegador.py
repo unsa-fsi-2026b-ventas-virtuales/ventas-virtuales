@@ -42,19 +42,40 @@ def comprobar_navegador(url, clave):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel='msedge', headless=True)
         try:
-            page = browser.new_page(viewport={'width': 1366, 'height': 900})
+            contexto = browser.new_context(viewport={'width': 1366, 'height': 900})
+            page = contexto.new_page()
             page.goto(url, wait_until='networkidle')
             page.get_by_label('Usuario').fill('operador_e2e')
             page.get_by_label('Contraseña').fill(clave)
             page.get_by_role('button', name='Iniciar sesión').click()
             expect(page.get_by_role('heading', name='Catálogo de productos')).to_be_visible()
-            api = browser.new_page()
+            page.get_by_role('button', name='Nuevo artículo').click()
+            for etiqueta, valor in [
+                ('Código', 'QA-E2E'), ('Nombre', 'Artículo de prueba'),
+                ('Precio sin IGV', '11.90'), ('Unidades disponibles', '3'),
+            ]:
+                page.get_by_label(etiqueta, exact=True).fill(valor)
+            page.get_by_role('button', name='Guardar artículo').click()
+            page.get_by_label('Buscar productos').fill('QA-E2E')
+            page.get_by_role('button', name='Editar Artículo de prueba').click()
+            page.get_by_label('Visibilidad').select_option('I')
+            page.get_by_role('button', name='Guardar artículo').click()
+            expect(page.locator('.product-card')).to_have_count(0)
+            page.get_by_label('Mostrar archivados').check()
+            expect(page.locator('.product-card')).to_have_count(1)
+            page.get_by_label('Mostrar archivados').uncheck()
+            api = page.context.new_page()
             api.goto(url + '/api/swagger/')
             operacion = api.locator('.opblock-get').filter(has_text='Consultar catálogo público')
             operacion.locator('.opblock-summary').click()
             operacion.get_by_text('Try it out', exact=True).click()
             operacion.get_by_role('button', name='Execute', exact=True).click()
             expect(operacion.locator('.live-responses-table')).to_contain_text('ART-001')
+            alta = api.locator('.opblock-post').filter(has_text='Registrar o recuperar').first
+            alta.locator('.opblock-summary').click(timeout=5000)
+            alta.get_by_text('Try it out', exact=True).click()
+            alta.get_by_role('button', name='Execute', exact=True).click()
+            expect(alta.locator('.live-responses-table')).to_contain_text('REGISTRADO')
             api.close()
             page.set_viewport_size({'width': 390, 'height': 844})
             page.get_by_role('button', name='Clientes', exact=False).click()
@@ -83,11 +104,29 @@ def comprobar_navegador(url, clave):
             expect(page.get_by_text('Pedido actualizado: Entregado.')).to_be_visible()
             expect(page.get_by_role('heading', name='Historial')).to_be_visible()
             expect(page.locator('.metric-grid').get_by_text('118.00', exact=False)).to_be_visible()
+            token = next(c['value'] for c in contexto.cookies() if c['name'] == 'csrftoken')
+            for indice in range(8):
+                respuesta = page.request.post(url + '/api/pedidos/', headers={'X-CSRFToken': token, 'Origin': url}, data={
+                    'PedSolCod': f'pagina-{indice}', 'CliCod': 'CLI-001', 'MonCod': 'PEN',
+                    'MedCod': 'TRANSFERENCIA', 'DocTipCod': '01', 'PedDirEnt': 'Demo',
+                    'detalles': [{'ArtCod': 'ART-011', 'DetCan': '1.00'}],
+                })
+                assert respuesta.status == 201, respuesta.text()
             page.reload(wait_until='networkidle')
             page.get_by_role('button', name='Pedidos', exact=False).first.click()
+            page.get_by_role('button', name='Siguiente').click()
+            expect(page.locator('tbody tr')).to_have_count(1)
+            page.get_by_role('button', name='Anterior').click()
+            expect(page.locator('tbody tr')).to_have_count(10)
             page.locator('tr').filter(has_text='Entregado').get_by_text('Ver pedido').first.click()
             expect(page.locator('.order-detail')).to_contain_text('118.00')
             expect(page.locator('.timeline li')).to_have_count(5)
+            page.locator('form.filters select').select_option('ENTREGADO')
+            page.get_by_role('button', name='Filtrar pedidos').click()
+            expect(page.locator('tbody tr')).to_have_count(1)
+            with page.expect_download() as descarga:
+                page.get_by_role('button', name='Descargar CSV').click()
+            assert 'ENTREGADO' in descarga.value.path().read_text(encoding='utf-8-sig')
             page.get_by_role('button', name='Cerrar sesión').click()
             expect(page.get_by_role('heading', name='Iniciar sesión')).to_be_visible()
         finally:
