@@ -53,7 +53,7 @@ class Command(BaseCommand):
         articulos = [
             {
                 'ArtCod': 'ART-001',
-                'ArtNom': 'Teclado Mecánico Industrial RGB (Ejemplo PDF)',
+                'ArtNom': 'Teclado mecánico industrial RGB',
                 'UniMedCod': 'NIU',
                 'ArtPreUni': Decimal('50.00'),
                 'ArtStkDis': Decimal('25.00'),
@@ -61,7 +61,7 @@ class Command(BaseCommand):
             },
             {
                 'ArtCod': 'ART-002',
-                'ArtNom': 'Monitor IPS 24" Full HD 75Hz',
+                'ArtNom': 'Monitor IPS de 24 pulgadas',
                 'UniMedCod': 'NIU',
                 'ArtPreUni': Decimal('450.00'),
                 'ArtStkDis': Decimal('10.00'),
@@ -69,7 +69,7 @@ class Command(BaseCommand):
             },
             {
                 'ArtCod': 'ART-003',
-                'ArtNom': 'Mouse Inalámbrico Ergonómico',
+                'ArtNom': 'Mouse inalámbrico ergonómico',
                 'UniMedCod': 'NIU',
                 'ArtPreUni': Decimal('80.00'),
                 'ArtStkDis': Decimal('15.00'),
@@ -77,7 +77,7 @@ class Command(BaseCommand):
             },
             {
                 'ArtCod': 'ART-004',
-                'ArtNom': 'Licencia Antivirus Corporativo Anual',
+                'ArtNom': 'Licencia anual de antivirus corporativo',
                 'UniMedCod': 'ZZ',
                 'ArtPreUni': Decimal('120.00'),
                 'ArtStkDis': Decimal('50.00'),
@@ -85,8 +85,33 @@ class Command(BaseCommand):
             },
         ]
 
-        for a in articulos:
-            Articulo.objects.get_or_create(ArtCod=a['ArtCod'], defaults=a)
+        categorias = {
+            'ART-001': 'Periféricos', 'ART-002': 'Pantallas',
+            'ART-003': 'Periféricos', 'ART-004': 'Software',
+        }
+        for articulo in articulos:
+            codigo = articulo['ArtCod']
+            Articulo.objects.get_or_create(ArtCod=codigo, defaults=articulo)
+            # Rellena la categoría de datos previos sin tocar inventario o precios.
+            Articulo.objects.filter(ArtCod=codigo, categoria='').update(
+                ArtNom=articulo['ArtNom'], categoria=categorias[codigo],
+            )
+
+        productos_nuevos = [
+            ('ART-005', 'Audífonos inalámbricos', 'Audio', '139.00', '18'),
+            ('ART-006', 'Hub USB-C de seis puertos', 'Accesorios', '89.90', '26'),
+            ('ART-007', 'Cámara Wi-Fi para interiores', 'Seguridad', '159.00', '12'),
+            ('ART-008', 'Base ajustable para portátil', 'Accesorios', '66.90', '20'),
+            ('ART-009', 'Webcam Full HD con micrófono', 'Periféricos', '99.00', '14'),
+            ('ART-010', 'Cargador rápido USB-C de 65 W', 'Accesorios', '79.90', '17'),
+            ('ART-011', 'Memoria SSD portátil de 500 GB', 'Almacenamiento', '199.00', '8'),
+            ('ART-012', 'Parlante Bluetooth compacto', 'Audio', '109.90', '11'),
+        ]
+        for codigo, nombre, categoria, precio, stock in productos_nuevos:
+            Articulo.objects.get_or_create(ArtCod=codigo, defaults={
+                'ArtNom': nombre, 'categoria': categoria,
+                'ArtPreUni': Decimal(precio), 'ArtStkDis': Decimal(stock),
+            })
 
         Articulo.objects.get_or_create(ArtCod='ART-AGOTADO', defaults={
             'ArtNom': 'Artículo agotado demo', 'ArtPreUni': Decimal('50.00'), 'ArtStkDis': 0,
