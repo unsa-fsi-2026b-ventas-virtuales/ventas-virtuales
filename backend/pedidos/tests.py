@@ -5,7 +5,7 @@ from unittest import skipUnless
 
 from django.contrib.auth import get_user_model
 from django.db import connection, connections
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 
 from rest_framework.exceptions import ValidationError
@@ -144,6 +144,43 @@ class AltaPedidoTests(APITestCase):
         self.articulo.refresh_from_db()
         self.assertEqual(self.articulo.ArtStkDis, Decimal('2'))
         self.assertEqual(Pedido.objects.get(pk=codigo).PedEstAct, 'ANULADO')
+
+    def test_reserva_indisponible_permite_reintentar_sin_duplicar(self):
+        with override_settings(INTEGRACION_DEMO_INDISPONIBLES=frozenset({'reserva'})):
+            self.assertEqual(self.enviar().status_code, 503)
+        self.assertFalse(Pedido.objects.exists())
+        self.articulo.refresh_from_db()
+        self.assertEqual(self.articulo.ArtStkDis, 2)
+        self.assertEqual(self.enviar().status_code, 201)
+        self.assertEqual(Pedido.objects.count(), 1)
+
+    def test_cobro_rechazado_no_registra_pago_y_permite_reintento(self):
+        codigo = self.enviar().data['PedCod']
+        datos = {'RefExt': 'P-REINTENTO', 'Monto': '118.00'}
+        with override_settings(INTEGRACION_DEMO_RECHAZAR_COBRO=True):
+            self.assertEqual(self.cambiar(codigo, 'PAGADO', **datos).status_code, 422)
+        pedido = Pedido.objects.get(pk=codigo)
+        self.assertEqual(pedido.PedEstAct, 'REGISTRADO')
+        self.assertEqual(pedido.historial.count(), 1)
+        self.assertEqual(list(pedido.referencias.values_list('RefTip', flat=True)), ['RESERVA'])
+        self.assertEqual(self.cambiar(codigo, 'PAGADO', **datos).status_code, 200)
+
+    def test_despacho_indisponible_preserva_pago_reserva_e_historial(self):
+        codigo = self.enviar().data['PedCod']
+        self.assertEqual(self.cambiar(codigo, 'PAGADO', RefExt='P-DESPACHO', Monto='118.00').status_code, 200)
+        self.assertEqual(self.cambiar(codigo, 'RESERVADO').status_code, 200)
+        with override_settings(INTEGRACION_DEMO_INDISPONIBLES=frozenset({'despacho'})):
+            self.assertEqual(self.cambiar(codigo, 'EN_ENVIO').status_code, 503)
+        pedido = Pedido.objects.get(pk=codigo)
+        self.assertEqual(pedido.PedEstAct, 'RESERVADO')
+        self.assertEqual(pedido.historial.count(), 3)
+        self.assertFalse(pedido.referencias.filter(RefTip='DESPACHO').exists())
+        self.assertEqual(self.cambiar(codigo, 'EN_ENVIO').status_code, 200)
+
+    @override_settings(INTEGRACION_SIMULADA=False)
+    def test_sin_adaptador_real_no_registra_una_reserva(self):
+        self.assertEqual(self.enviar().status_code, 503)
+        self.assertFalse(Pedido.objects.exists())
 
 
 @skipUnless(connection.vendor == 'postgresql', 'Requiere PostgreSQL')
