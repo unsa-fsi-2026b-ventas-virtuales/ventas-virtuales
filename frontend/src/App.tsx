@@ -9,8 +9,13 @@ import type {
 import { api } from './api';
 import { Acceso, EditorArticulo, FotoProducto, Vitrina, acciones, dinero, etiquetas, mensajeError, operaciones, priorizarFotos } from './componentes';
 
+type PaginaPedidos = { results: I1T_PEDIDO[]; count: number };
+const porPagina = 10;
+const listarPedidos = (page: number, filtros = {}) =>
+  api.get<PaginaPedidos>('/pedidos/', { params: { ...filtros, page, page_size: porPagina } });
+
 export function App() {
-  const [pestana, setPestana] = useState<'catalogo' | 'carrito' | 'pedidos'>('catalogo');
+  const [pestana, setPestana] = useState<'catalogo' | 'carrito' | 'pedidos' | 'clientes'>('catalogo');
   const [tienda, setTienda] = useState(window.location.pathname === '/tienda');
   const [entrando, setEntrando] = useState(false);
   const [guardandoPedido, setGuardandoPedido] = useState(false);
@@ -26,6 +31,9 @@ export function App() {
   const [montoPago, setMontoPago] = useState('');
   const [filtros, setFiltros] = useState({ desde: '', hasta: '', estado: '' });
   const [filtrosAplicados, setFiltrosAplicados] = useState<Record<string, string>>({});
+  const [pagina, setPagina] = useState(1);
+  const [totalPedidos, setTotalPedidos] = useState(0);
+  const [buscarCliente, setBuscarCliente] = useState('');
   const [consultando, setConsultando] = useState(false);
   const [resumen, setResumen] = useState<{
     total: number; estados: Record<string, number>; ingresos_completados: string;
@@ -67,11 +75,13 @@ export function App() {
     try {
       const params = parametrosReporte();
       const [listado, indicadores] = await Promise.all([
-        api.get<I1T_PEDIDO[]>('/pedidos/', { params }),
+        listarPedidos(1, params),
         api.get('/indicadores/', { params }),
       ]);
       setFiltrosAplicados(params);
-      setPedidos(listado.data);
+      setPedidos(listado.data.results);
+      setTotalPedidos(listado.data.count);
+      setPagina(1);
       setPedidoSeleccionado(null);
       setResumen(indicadores.data);
     } catch {
@@ -97,9 +107,23 @@ export function App() {
     }
   };
 
-  const refrescarPedidos = async () => {
-    const { data } = await api.get<I1T_PEDIDO[]>('/pedidos/', { params: filtrosAplicados });
-    setPedidos(data);
+  const refrescarPedidos = async (numero = 1) => {
+    const { data } = await listarPedidos(numero, filtrosAplicados);
+    setPedidos(data.results);
+    setTotalPedidos(data.count);
+    setPagina(numero);
+  };
+
+  const navegar = async (numero: number) => {
+    setConsultando(true);
+    try {
+      await refrescarPedidos(numero);
+      setPedidoSeleccionado(null);
+    } catch {
+      setAlerta({ tipo: 'error', msg: 'No se pudo cargar esa página. Vuelve a filtrar los pedidos.' });
+    } finally {
+      setConsultando(false);
+    }
   };
 
   const refrescarCatalogo = async () => {
@@ -113,10 +137,11 @@ export function App() {
         const { data } = await api.get('/sesion/');
         setSesion(data);
         const [pedidosApi, clientesApi] = await Promise.all([
-          api.get<I1T_PEDIDO[]>('/pedidos/'), api.get<I1M_CLIENTE[]>('/clientes/'),
+          listarPedidos(1), api.get<I1M_CLIENTE[]>('/clientes/'),
           refrescarCatalogo(), cargarIndicadores(),
         ]);
-        setPedidos(pedidosApi.data);
+        setPedidos(pedidosApi.data.results);
+        setTotalPedidos(pedidosApi.data.count);
         setClientes(clientesApi.data);
         const cliente = clientesApi.data.find((item) => item.CliEstReg === 'A');
         if (cliente) {
@@ -295,7 +320,8 @@ export function App() {
       setPedidos((actuales) => [
         pedidoRegistrado, ...actuales.filter((pedido) => pedido.PedCod !== pedidoRegistrado.PedCod),
       ]);
-      void Promise.allSettled([refrescarCatalogo(), cargarIndicadores(), refrescarPedidos()]);
+      void Promise.all([refrescarCatalogo(), cargarIndicadores(), refrescarPedidos()]).catch(() =>
+        setAlerta({ tipo: 'error', msg: 'Cambio guardado. Recarga para actualizar las consultas.' }));
       setCarrito([]);
       setPedSolCod(crypto.randomUUID());
       abrirPedido(pedidoRegistrado);
@@ -332,7 +358,8 @@ export function App() {
         ...(nuevoEstado === 'PAGADO' ? { RefExt: referenciaPago, Monto: montoPago } : {}),
       });
       const { data: pedidoActualizado } = await api.get<I1T_PEDIDO>(ruta);
-      void Promise.allSettled([refrescarCatalogo(), cargarIndicadores(), refrescarPedidos()]);
+      void Promise.all([refrescarCatalogo(), cargarIndicadores(), refrescarPedidos()]).catch(() =>
+        setAlerta({ tipo: 'error', msg: 'Cambio guardado. Recarga para actualizar las consultas.' }));
       setPedidos((actuales) => actuales.map((pedido) =>
         pedido.PedCod === pedidoActualizado.PedCod ? pedidoActualizado : pedido));
       abrirPedido(pedidoActualizado);
@@ -359,6 +386,7 @@ export function App() {
   const tabs = [
     { id: 'catalogo', nombre: 'Catálogo', marca: '▦' },
     { id: 'carrito', nombre: 'Carrito', marca: '◫' },
+    { id: 'clientes', nombre: 'Clientes', marca: '◎' },
     { id: 'pedidos', nombre: 'Pedidos', marca: '☷' },
   ] as const;
 
@@ -414,6 +442,7 @@ export function App() {
           </div>
         </header>
         <main className="page-content">
+          {errorCarga && <div className="notice error" role="alert">{errorCarga}</div>}
           {alerta && <div className={'notice ' + alerta.tipo} role={alerta.tipo === 'error' ? 'alert' : 'status'}>
             <span>{alerta.msg}</span><button aria-label="Cerrar mensaje" onClick={() => setAlerta(null)}>×</button>
           </div>}
@@ -502,6 +531,26 @@ export function App() {
                 </form>
               </div>}
           </>}
+          {pestana === 'clientes' && <>
+            <div className="page-heading"><div><p className="eyebrow">Directorio comercial</p><h1>Clientes</h1></div></div>
+            <section className="surface">
+              <label>Buscar por nombre o documento
+                <input type="search" value={buscarCliente} onChange={e => setBuscarCliente(e.target.value)} />
+              </label>
+              <ul className="plain-list">{clientes.filter(c =>
+                (c.CliNom + ' ' + c.CliDocNum).toLowerCase().includes(buscarCliente.trim().toLowerCase())
+              ).map(c => <li key={c.CliCod}>
+                <div><strong>{c.CliNom}</strong><p className="muted">{c.CliDocNum} · {c.CliDirEnt}</p></div>
+                <button className="text-button" disabled={c.CliEstReg !== 'A'} onClick={() => {
+                  handleClienteChange(c.CliCod);
+                  setPestana(carrito.length ? 'carrito' : 'catalogo');
+                  setAlerta({ tipo: 'ok', msg: 'Cliente seleccionado para el pedido: ' + c.CliNom });
+                }}>{c.CliEstReg === 'A' ? 'Elegir para pedido' : 'Inactivo'}</button>
+              </li>)}</ul>
+              {!clientes.some(c => (c.CliNom + ' ' + c.CliDocNum).toLowerCase().includes(buscarCliente.trim().toLowerCase())) &&
+                <p className="empty-state">No se encontraron clientes.</p>}
+            </section>
+          </>}
           {pestana === 'pedidos' && <>
             <div className="page-heading"><div><p className="eyebrow">Seguimiento de ventas</p><h1>Pedidos</h1></div>
               <button className="secondary-button" onClick={descargarReporte}>Descargar CSV</button></div>
@@ -530,6 +579,11 @@ export function App() {
                     <td>{pedido.PedFecEmi}</td><td><span className={'status-pill order-' + pedido.PedEstAct}>{etiquetas[pedido.PedEstAct]}</span></td>
                     <td>{dinero(pedido.PedTotImp)}</td><td><button className="text-button" onClick={() => abrirPedido(pedido)}>Ver pedido</button></td>
                   </tr>)}</tbody></table></div> : <p className="empty-state">No hay pedidos para los filtros seleccionados.</p>}
+                {totalPedidos > porPagina && <nav className="section-head" aria-label="Páginas de pedidos">
+                  <button className="text-button" disabled={consultando || pagina === 1} onClick={() => navegar(pagina - 1)}>Anterior</button>
+                  <span aria-live="polite">{pagina} de {Math.ceil(totalPedidos / porPagina)}</span>
+                  <button className="text-button" disabled={consultando || pagina * porPagina >= totalPedidos} onClick={() => navegar(pagina + 1)}>Siguiente</button>
+                </nav>}
               </section>
               {pedidoSeleccionado && <section className="surface order-detail">
                 <div className="section-head"><h2>Detalle del pedido</h2><button className="text-button" onClick={() => setPedidoSeleccionado(null)}>Cerrar</button></div>
