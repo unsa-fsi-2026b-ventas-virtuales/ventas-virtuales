@@ -1,0 +1,25 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API · Ventas Virtuales</title>
+  <link rel="stylesheet" href="{% static 'drf_spectacular_sidecar/swagger-ui-dist/swagger-ui.css' %}">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="{% static 'drf_spectacular_sidecar/swagger-ui-dist/swagger-ui-bundle.js' %}"></script>
+  <script>
+    SwaggerUIBundle({
+      dom_id: '#swagger-ui', url: '/api/esquema/', validatorUrl: null,
+      requestInterceptor(req) {
+        if (new URL(req.url, location.href).origin !== location.origin) throw Error('Origen externo');
+        const csrf = document.cookie.split('; ').find(item => item.startsWith('csrftoken='));
+        if (csrf && !['GET', 'HEAD'].includes(req.method)) req.headers['X-CSRFToken'] = csrf.split('=')[1];
+        return req;
+      }
+    });
+  </script>
+</body>
+</html>

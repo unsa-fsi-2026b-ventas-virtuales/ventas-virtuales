@@ -4,3 +4,4 @@ django-cors-headers>=4.3.0
 python-dotenv>=1.0.0
 
 psycopg[binary]>=3.2,<4
+drf-spectacular-sidecar==2026.10.1

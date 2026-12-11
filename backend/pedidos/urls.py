@@ -1,6 +1,8 @@
 from pathlib import Path
 
 from django.http import FileResponse
+from django.views.generic import TemplateView
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from .views import PedidoViewSet, ArticuloViewSet, ClienteViewSet, sesion, cerrar_sesion, indicadores, reporte_pedidos, acceso, vitrina
@@ -19,6 +21,7 @@ def esquema(request):
 
 
 urlpatterns = [
+    path('swagger/', ensure_csrf_cookie(TemplateView.as_view(template_name='pedidos/swagger.html'))),
     path('esquema/', esquema, name='esquema-openapi'),
     path('acceso/', acceso),
     path('vitrina/', vitrina),

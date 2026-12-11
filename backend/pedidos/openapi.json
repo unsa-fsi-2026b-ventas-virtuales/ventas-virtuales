@@ -3,7 +3,7 @@
   "info": {
     "title": "ERP Ingresos — Ventas Virtuales",
     "version": "1.0.0",
-    "description": "Contrato de la API local. Las operaciones de socios externos son simuladas y sus contratos definitivos requieren validación."
+    "description": "Contrato de la API local. Las operaciones de socios externos son simuladas y sus contratos definitivos requieren validación. Inicia sesión en el ERP del mismo origen. Swagger añade el token CSRF en cada escritura. Usa datos ficticios."
   },
   "servers": [
     {
@@ -45,11 +45,11 @@
           {
             "name": "X-CSRFToken",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             },
-            "description": "Valor de la cookie csrftoken. Obtenla mediante GET /acceso/."
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
           }
         ],
         "requestBody": {
@@ -110,11 +110,11 @@
           {
             "name": "X-CSRFToken",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             },
-            "description": "Valor de la cookie csrftoken. Obtenla mediante GET /acceso/."
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
           }
         ],
         "responses": {
@@ -207,6 +207,23 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
           }
         ],
         "responses": {
@@ -215,16 +232,45 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Articulo"
-                  }
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Articulo"
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        },
+                        "next": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "previous": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Articulo"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
           },
           "403": {
             "description": "Sesión o permisos insuficientes"
+          },
+          "404": {
+            "description": "Página inexistente"
           }
         }
       },
@@ -234,11 +280,11 @@
           {
             "name": "X-CSRFToken",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             },
-            "description": "Valor de la cookie csrftoken. Obtenla mediante GET /acceso/."
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
           }
         ],
         "requestBody": {
@@ -356,11 +402,11 @@
           {
             "name": "X-CSRFToken",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             },
-            "description": "Valor de la cookie csrftoken. Obtenla mediante GET /acceso/."
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
           }
         ],
         "requestBody": {
@@ -437,41 +483,119 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "CliCod": {
-                        "type": "string"
-                      },
-                      "CliNom": {
-                        "type": "string"
-                      },
-                      "DocIdeTip": {
-                        "type": "string"
-                      },
-                      "CliDocNum": {
-                        "type": "string"
-                      },
-                      "CliCor": {
-                        "type": "string"
-                      },
-                      "CliDirEnt": {
-                        "type": "string"
-                      },
-                      "CliEstReg": {
-                        "type": "string"
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "CliCod": {
+                            "type": "string"
+                          },
+                          "CliNom": {
+                            "type": "string"
+                          },
+                          "DocIdeTip": {
+                            "type": "string"
+                          },
+                          "CliDocNum": {
+                            "type": "string"
+                          },
+                          "CliCor": {
+                            "type": "string"
+                          },
+                          "CliDirEnt": {
+                            "type": "string"
+                          },
+                          "CliEstReg": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        },
+                        "next": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "previous": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "CliCod": {
+                                "type": "string"
+                              },
+                              "CliNom": {
+                                "type": "string"
+                              },
+                              "DocIdeTip": {
+                                "type": "string"
+                              },
+                              "CliDocNum": {
+                                "type": "string"
+                              },
+                              "CliCor": {
+                                "type": "string"
+                              },
+                              "CliDirEnt": {
+                                "type": "string"
+                              },
+                              "CliEstReg": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
                       }
                     }
-                  }
+                  ]
                 }
               }
             }
           },
           "403": {
             "description": "Sesión o permisos insuficientes"
+          },
+          "404": {
+            "description": "Página inexistente"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ]
       }
     },
     "/pedidos/": {
@@ -500,6 +624,23 @@
             "schema": {
               "$ref": "#/components/schemas/Estado"
             }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
           }
         ],
         "responses": {
@@ -508,10 +649,36 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Pedido"
-                  }
+                  "oneOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Pedido"
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        },
+                        "next": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "previous": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "results": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Pedido"
+                          }
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -521,6 +688,9 @@
           },
           "403": {
             "description": "Sesión o permisos insuficientes"
+          },
+          "404": {
+            "description": "Página inexistente"
           }
         }
       },
@@ -530,11 +700,11 @@
           {
             "name": "X-CSRFToken",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             },
-            "description": "Valor de la cookie csrftoken. Obtenla mediante GET /acceso/."
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
           }
         ],
         "requestBody": {
@@ -598,6 +768,20 @@
                   "DocTipCod",
                   "PedDirEnt",
                   "detalles"
+                ]
+              },
+              "example": {
+                "PedSolCod": "demo-swagger-01",
+                "CliCod": "CLI-001",
+                "MonCod": "PEN",
+                "MedCod": "TRANSFERENCIA",
+                "DocTipCod": "01",
+                "PedDirEnt": "Demo Arequipa",
+                "detalles": [
+                  {
+                    "ArtCod": "ART-001",
+                    "DetCan": "2.00"
+                  }
                 ]
               }
             }
@@ -705,11 +889,11 @@
           {
             "name": "X-CSRFToken",
             "in": "header",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             },
-            "description": "Valor de la cookie csrftoken. Obtenla mediante GET /acceso/."
+            "description": "Obligatorio en HTTP. Swagger UI lo añade automáticamente."
           }
         ],
         "requestBody": {
@@ -736,6 +920,30 @@
                 "required": [
                   "HisEstNue"
                 ]
+              },
+              "examples": {
+                "PAGADO": {
+                  "value": {
+                    "HisEstNue": "PAGADO",
+                    "Monto": "118.00",
+                    "RefExt": "DEMO-118-01"
+                  }
+                },
+                "RESERVADO": {
+                  "value": {
+                    "HisEstNue": "RESERVADO"
+                  }
+                },
+                "EN_ENVIO": {
+                  "value": {
+                    "HisEstNue": "EN_ENVIO"
+                  }
+                },
+                "ENTREGADO": {
+                  "value": {
+                    "HisEstNue": "ENTREGADO"
+                  }
+                }
               }
             }
           }
