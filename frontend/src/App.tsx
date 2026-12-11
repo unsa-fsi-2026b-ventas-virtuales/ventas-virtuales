@@ -20,6 +20,8 @@ export function App() {
   const [consultando, setConsultando] = useState(false);
   const [resumen, setResumen] = useState<{
     total: number; estados: Record<string, number>; ingresos_completados: string;
+    ventas_diarias: { fecha: string; importe: string }[];
+    productos: { codigo: string; unidades: string; importe: string }[];
   } | null>(null);
 
   // Estados de datos maestros y transaccionales
@@ -770,6 +772,35 @@ export function App() {
                 Descargar CSV
               </button>
             </form>
+            {resumen && (
+              <section className="col-span-full grid gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+                <div>
+                  <h3 className="font-semibold">Productos más vendidos</h3>
+                  {resumen.productos.length ? (
+                    <ol className="mt-2 grid gap-1 text-sm">
+                      {resumen.productos.map((producto) => (
+                        <li key={producto.codigo} className="flex justify-between gap-3">
+                          <span>{producto.codigo}</span><span>{producto.unidades} unidades</span>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : <p className="text-sm text-slate-600">Sin productos de ventas completadas.</p>}
+                </div>
+                <div>
+                  <h3 className="font-semibold">Ingresos por fecha del pedido</h3>
+                  <p className="text-xs text-slate-600">Hasta 30 fechas con ventas completadas.</p>
+                  {resumen.ventas_diarias.length ? (
+                    <ul className="mt-2 max-h-32 overflow-auto text-sm">
+                      {resumen.ventas_diarias.map((dia) => (
+                        <li key={dia.fecha} className="flex justify-between gap-3">
+                          <time dateTime={dia.fecha}>{dia.fecha}</time><span>S/ {dia.importe}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="text-sm text-slate-600">Sin ingresos para el periodo.</p>}
+                </div>
+              </section>
+            )}
             {/* Tabla de Pedidos Registrados */}
             <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
               <h2 className="text-lg font-bold mb-4">

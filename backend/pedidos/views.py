@@ -7,7 +7,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
-from .models import Articulo, Cliente, Pedido, EstadoPedido
+from .models import Articulo, Cliente, Pedido, PedidoDetalle, EstadoPedido
 from .reportes import exportar_pedidos, filtrar_pedidos
 from .services import cambiar_estado
 from .serializers import (
@@ -93,11 +93,29 @@ def indicadores(request):
         PedEstAct=EstadoPedido.ENTREGADO, referencias__RefTip='COMPROBANTE',
     )
     ingresos = completados.aggregate(total=Sum('PedTotImp'))
+    ventas_diarias = (
+        completados.order_by().values('PedFecEmi').annotate(importe=Sum('PedTotImp'))
+        .order_by('-PedFecEmi')[:30]
+    )
+    productos = (
+        PedidoDetalle.objects.filter(PedCod__in=completados)
+        .values('ArtCod').annotate(unidades=Sum('DetCan'), importe=Sum('DetSubLin'))
+        .order_by('-unidades', 'ArtCod')[:5]
+    )
     estados[EstadoPedido.ENTREGADO] = completados.count()
     return Response({
         'total': pedidos.count(),
         'estados': estados,
         'ingresos_completados': format(ingresos['total'] or 0, '.2f'),
+        'ventas_diarias': [
+            {'fecha': fila['PedFecEmi'].isoformat(), 'importe': format(fila['importe'], '.2f')}
+            for fila in reversed(list(ventas_diarias))
+        ],
+        'productos': [
+            {'codigo': fila['ArtCod'], 'unidades': format(fila['unidades'], '.2f'),
+             'importe': format(fila['importe'], '.2f')}
+            for fila in productos
+        ],
     })
 
 

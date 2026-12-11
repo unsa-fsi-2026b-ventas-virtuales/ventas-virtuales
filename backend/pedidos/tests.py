@@ -86,7 +86,10 @@ class AltaPedidoTests(APITestCase):
         pedido = Pedido.objects.get(pk=codigo)
         self.assertEqual(pedido.referencias.count(), 4)
         self.assertEqual(pedido.historial.count(), 5)
-        self.assertEqual(self.client.get('/api/indicadores/').data['ingresos_completados'], '118.00')
+        resumen = self.client.get('/api/indicadores/').data
+        self.assertEqual(resumen['ingresos_completados'], '118.00')
+        self.assertEqual(resumen['productos'], [{'codigo': 'A1', 'unidades': '2.00', 'importe': '100.00'}])
+        self.assertEqual(resumen['ventas_diarias'], [{'fecha': pedido.PedFecEmi.isoformat(), 'importe': '118.00'}])
 
     def test_cancelacion_libera_stock_una_vez(self):
         codigo = self.enviar().data['PedCod']
