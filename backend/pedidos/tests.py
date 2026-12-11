@@ -56,6 +56,35 @@ class AltaPedidoTests(APITestCase):
         self.assertEqual(self.articulo.ArtStkDis, Decimal('2'))
         self.assertFalse(Pedido.objects.exists())
 
+    def test_stock_insuficiente_no_crea_reserva(self):
+        self.datos['detalles'][0]['DetCan'] = '3.00'
+        self.assertEqual(self.enviar().status_code, 400)
+        self.articulo.refresh_from_db()
+        self.assertEqual(self.articulo.ArtStkDis, 2)
+        self.assertFalse(ReferenciaExterna.objects.exists())
+        self.assertFalse(Pedido.objects.exists())
+
+    def test_entrega_pendiente_no_genera_ingresos(self):
+        codigo = self.enviar().data['PedCod']
+        self.assertEqual(self.cambiar(codigo, 'PAGADO', RefExt='P', Monto='118.00').status_code, 200)
+        for estado in ('RESERVADO', 'EN_ENVIO'):
+            self.assertEqual(self.cambiar(codigo, estado).status_code, 200)
+        resumen = self.client.get('/api/indicadores/').data
+        self.assertEqual(resumen['estados']['EN_ENVIO'], 1)
+        self.assertEqual(resumen['ingresos_completados'], '0.00')
+
+    def test_paginacion_y_busqueda(self):
+        Cliente.objects.create(CliCod='C2', CliDocNum='87654321', DocIdeTip='1', CliNom='Demo B')
+        self.assertEqual(len(self.client.get('/api/clientes/').data), 2)
+        ruta = '/api/clientes/?search=Demo&page_size=1&page='
+        pagina = self.client.get(ruta + '2').data
+        self.assertEqual(pagina['count'], 2)
+        self.assertEqual(pagina['results'][0]['CliCod'], 'C2')
+        self.assertEqual(self.client.get(ruta + '3').status_code, 404)
+        self.enviar()
+        self.assertEqual(self.client.get('/api/pedidos/?page=1&estado=PAGADO').data['count'], 0)
+        self.assertEqual(self.client.get('/api/articulos/?page=1').data['count'], 1)
+
     def test_cantidad_negativa(self):
         self.datos['detalles'][0]['DetCan'] = '-1.00'
         self.assertEqual(self.enviar().status_code, 400)

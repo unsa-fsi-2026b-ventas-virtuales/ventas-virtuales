@@ -6,6 +6,7 @@ from json import JSONDecodeError, loads
 from django.db import transaction
 from django.db.models import Count, Sum
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from rest_framework.pagination import PageNumberPagination
 from rest_framework import filters, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAdminUser
@@ -25,8 +26,20 @@ from .serializers import (
 )
 
 
+class PaginaOpcional(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = 'page_size'
+    max_page_size = 100
+
+    def get_page_size(self, request):
+        if {'page', 'page_size'}.isdisjoint(request.query_params):
+            return None  # Compatibilidad con los consumidores que esperan una lista.
+        return super().get_page_size(request)
+
+
 class ArticuloViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "head", "options"]
+    pagination_class = PaginaOpcional
     permission_classes = [IsAdminUser]
     queryset = Articulo.objects.order_by('ArtNom', 'ArtCod')
     serializer_class = ArticuloSerializer
@@ -81,15 +94,19 @@ def acceso(request):
 
 
 class ClienteViewSet(viewsets.ReadOnlyModelViewSet):
+    pagination_class = PaginaOpcional
     permission_classes = [IsAdminUser]
-    queryset = Cliente.objects.all()
+    queryset = Cliente.objects.order_by('CliNom', 'CliCod')
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['CliNom', 'CliCod', 'CliDocNum']
     serializer_class = ClienteSerializer
 
 
 class PedidoViewSet(viewsets.ModelViewSet):
+    pagination_class = PaginaOpcional
     permission_classes = [IsAdminUser]
     http_method_names = ['get', 'post', 'head', 'options']
-    queryset = Pedido.objects.all().prefetch_related('detalles', 'historial')
+    queryset = Pedido.objects.order_by('-PedRegIns', '-PedCod').prefetch_related('detalles', 'historial')
     serializer_class = PedidoSerializer
 
     def filter_queryset(self, queryset):
