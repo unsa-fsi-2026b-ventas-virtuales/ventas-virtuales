@@ -113,3 +113,11 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(',')
     if origin.strip()
 ]
+
+# Contingencias locales reproducibles. Los adaptadores externos requieren contrato.
+INTEGRACION_DEMO_INDISPONIBLES = frozenset(
+    servicio.strip().lower()
+    for servicio in environ.get('INTEGRACION_DEMO_INDISPONIBLES', '').split(',')
+    if servicio.strip()
+)
+INTEGRACION_DEMO_RECHAZAR_COBRO = environ.get('INTEGRACION_DEMO_RECHAZAR_COBRO', '0') == '1'

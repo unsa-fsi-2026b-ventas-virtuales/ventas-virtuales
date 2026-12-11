@@ -3,11 +3,11 @@ from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import uuid4
 from urllib.parse import urlsplit
-from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 from django.utils.timezone import localdate, now
 from rest_framework import serializers
+from .integraciones import Operacion, integracion_actual
 from .models import Articulo, Cliente, Pedido, PedidoDetalle, PedidoHistorial, EstadoPedido, ReferenciaExterna
 
 
@@ -125,8 +125,6 @@ class PedidoSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({'PedSolCod': 'Token usado con otros datos.'})
             return pedido
 
-        if not settings.INTEGRACION_SIMULADA:
-            raise serializers.ValidationError({'integracion': 'No hay un adaptador de Almacén configurado.'})
         if pedido.MonCod != 'PEN':
             raise serializers.ValidationError({'MonCod': 'La moneda admitida es PEN.'})
         cliente = Cliente.objects.filter(CliCod=pedido.CliCod, CliEstReg='A').first()
@@ -145,6 +143,7 @@ class PedidoSerializer(serializers.ModelSerializer):
         if len(pedido.PedDirEnt) > 250:
             raise serializers.ValidationError({'PedDirEnt': 'La dirección admite hasta 250 caracteres.'})
 
+        integracion_actual().comprobar(Operacion.RESERVA)
         subtotal = Decimal('0')
         lineas = []
         for codigo, cantidad in sorted(cantidades.items()):

@@ -1,11 +1,11 @@
 from uuid import uuid4
 
-from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from .integraciones import Operacion, integracion_actual
 from .models import Articulo, EstadoPedido as Estado, Pedido, ReferenciaExterna as Referencia
 
 
@@ -39,8 +39,7 @@ def liberar_reserva(pedido):
 
 @transaction.atomic
 def cambiar_estado(codigo, datos, actor):
-    if not settings.INTEGRACION_SIMULADA:
-        raise ValidationError({'integracion': 'La simulación está deshabilitada.'})
+    integracion = integracion_actual()
     pedido = Pedido.objects.select_for_update().get(pk=codigo)
     estado = datos['HisEstNue']
     motivo = datos['HisEstMot']
@@ -59,6 +58,7 @@ def cambiar_estado(codigo, datos, actor):
     if estado == Estado.ANULADO:
         if not motivo:
             raise ValidationError({'HisEstMot': 'La anulación requiere un motivo.'})
+        integracion.comprobar(Operacion.RESERVA)
         liberar_reserva(pedido)
     elif estado == Estado.PAGADO:
         if reserva.vence <= timezone.now():
@@ -68,16 +68,20 @@ def cambiar_estado(codigo, datos, actor):
         referencia = datos.get('RefExt')
         if not referencia:
             raise ValidationError({'RefExt': 'Indica la referencia del pago simulado.'})
+        integracion.comprobar(Operacion.COBRO)
         try:
             with transaction.atomic():
                 pedido.referencias.create(RefTip=Referencia.Tipo.PAGO, RefExt=referencia)
         except IntegrityError as error:
             raise ValidationError({'RefExt': 'La referencia del pago ya fue utilizada.'}) from error
     elif estado == Estado.RESERVADO:
+        integracion.comprobar(Operacion.COMPROBANTE)
         pedido.referencias.create(RefTip=Referencia.Tipo.COMPROBANTE, RefExt=f'SIM-COMP-{codigo}')
     elif estado == Estado.EN_ENVIO:
+        integracion.comprobar(Operacion.DESPACHO)
         pedido.referencias.create(RefTip=Referencia.Tipo.DESPACHO, RefExt=f'SIM-DESP-{codigo}')
     elif estado == Estado.ENTREGADO:
+        integracion.comprobar(Operacion.ENTREGA)
         exigidas = {Referencia.Tipo.PAGO, Referencia.Tipo.COMPROBANTE, Referencia.Tipo.DESPACHO}
         if not exigidas.issubset(pedido.referencias.values_list('RefTip', flat=True)):
             raise ValidationError({'referencias': 'Faltan confirmaciones para completar la venta.'})
@@ -93,6 +97,7 @@ def anular_si_vencido(codigo):
     ).exists():
         return False
 
+    integracion_actual().comprobar(Operacion.RESERVA)
     liberar_reserva(pedido)
     registrar_estado(pedido, Estado.ANULADO, 'Reserva vencida sin pago', 'tarea_reservas')
     return True
