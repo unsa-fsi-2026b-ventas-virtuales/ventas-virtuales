@@ -30,3 +30,12 @@ de fallos externos, prueba PostgreSQL concurrente, navegador y sustentación.
 - GitHub Actions completó el trabajo con PostgreSQL 16 y la prueba concurrente. El enlace está en deliverables/04_evidencias/pruebas/Navegador.md.
 - El material académico está en deliverables. Incluye carátula, informe de una cara más portada, presentación editable de 20 diapositivas, guion general, ocho guiones, diagramas y guía de demo.
 - La grabación del MP4 queda a cargo de los integrantes. Las integraciones y la conciliación de contratos reales siguen pendientes. La demo verifica confirmaciones locales.
+
+## Finalización del producto
+
+El enfoque actual es software. La rama agrega contingencias de las
+integraciones simuladas, respuestas 422/503, contrato OpenAPI y un recorrido
+repetible en Edge. Los fallos verificados conservan existencias, estado e
+historial y permiten reintentar. CHECKLIST_ERP.md recoge los hallazgos
+pendientes de los criterios adjuntos. El listado externo de 26 áreas todavía
+no se adjuntó. Los contratos reales y la revisión para main siguen pendientes.

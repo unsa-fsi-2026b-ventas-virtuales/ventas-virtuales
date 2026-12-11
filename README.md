@@ -216,3 +216,24 @@ Indicaciones detalladas para cada rol en [`docs/roles.md`](docs/roles.md).
 ---
 
 <sub>Proyecto académico · UNSA · Fundamentos de Sistemas de Información · 2026-B</sub>
+
+### Contrato y contingencias de integración
+
+El [esquema OpenAPI local](http://127.0.0.1:5173/api/esquema/) documenta las
+rutas principales. En backend/.env puedes configurar
+INTEGRACION_DEMO_INDISPONIBLES=reserva,cobro,comprobante,despacho,entrega
+con solo los servicios que quieras dejar temporalmente fuera de línea. Las
+operaciones afectadas devuelven 503. INTEGRACION_DEMO_RECHAZAR_COBRO=1
+devuelve 422 en la confirmación de pago. Reinicia Django después de cambiar
+la configuración. Retira el fallo y repite la solicitud para demostrar la
+recuperación. Cuando la simulación está desactivada, el sistema informa que
+falta un adaptador externo.
+
+Para ejecutar la prueba reproducible de navegador, instala Microsoft Edge
+y Playwright en el entorno virtual. El script inicia dos servicios en puertos
+locales aleatorios, usa una base de datos desechable y comprueba toda la venta:
+
+~~~powershell
+.\backend\.venv\Scripts\python.exe -m pip install playwright
+.\backend\.venv\Scripts\python.exe scripts\verificar-navegador.py
+~~~

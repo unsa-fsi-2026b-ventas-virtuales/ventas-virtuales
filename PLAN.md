@@ -1,5 +1,6 @@
-# Plan
+# Plan de cierre técnico
 
-1. Ejecutar la línea base y validar alta atómica, stock y totales.
-2. Completar el ciclo de venta con integraciones simuladas y verificar concurrencia en PostgreSQL.
-3. Validar interfaz, generar evidencia y preparar los entregables de sustentación.
+1. Mantener la revisión trazable en CHECKLIST_ERP.md y contrastar las decisiones provisionales con los diccionarios.
+2. Verificar recuperación frente a contingencias, proteger operaciones, documentar API y ejecutar pruebas.
+3. Reproducir instalación en un clon limpio y comprobar la venta en Edge y la persistencia en PostgreSQL mediante CI.
+4. Publicar en la rama de entrega y respetar la revisión obligatoria antes de fusionar a main.
