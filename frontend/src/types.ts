@@ -13,6 +13,8 @@ export interface I1M_ARTICULO {
   ArtPreUni: string;
   ArtStkDis: string;
   ArtEstReg: string;
+  categoria: string;
+  imagen_url: string;
 }
 
 export interface I1M_CLIENTE {
