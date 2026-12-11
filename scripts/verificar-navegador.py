@@ -1,6 +1,8 @@
 """Verificación del flujo de venta en Edge, con servidores y datos desechables."""
 
 import os
+from contextlib import contextmanager
+from uuid import uuid4
 import socket
 import subprocess
 import sys
@@ -46,6 +48,20 @@ def comprobar_navegador(url, clave):
             page.get_by_label('Contraseña').fill(clave)
             page.get_by_role('button', name='Iniciar sesión').click()
             expect(page.get_by_role('heading', name='Catálogo de productos')).to_be_visible()
+            api = browser.new_page()
+            api.goto(url + '/api/swagger/')
+            operacion = api.locator('.opblock-get').filter(has_text='Consultar catálogo público')
+            operacion.locator('.opblock-summary').click()
+            operacion.get_by_text('Try it out', exact=True).click()
+            operacion.get_by_role('button', name='Execute', exact=True).click()
+            expect(operacion.locator('.live-responses-table')).to_contain_text('ART-001')
+            api.close()
+            page.set_viewport_size({'width': 390, 'height': 844})
+            page.get_by_role('button', name='Clientes', exact=False).click()
+            page.get_by_label('Buscar por nombre').fill('20601234567')
+            page.get_by_role('button', name='Elegir para pedido').click()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            page.set_viewport_size({'width': 1366, 'height': 900})
             page.get_by_label('Buscar productos').fill('teclado')
             agregar = page.locator('.product-card').get_by_role('button', name='Agregar', exact=False)
             agregar.click()
@@ -67,10 +83,38 @@ def comprobar_navegador(url, clave):
             expect(page.get_by_text('Pedido actualizado: Entregado.')).to_be_visible()
             expect(page.get_by_role('heading', name='Historial')).to_be_visible()
             expect(page.locator('.metric-grid').get_by_text('118.00', exact=False)).to_be_visible()
+            page.reload(wait_until='networkidle')
+            page.get_by_role('button', name='Pedidos', exact=False).first.click()
+            page.locator('tr').filter(has_text='Entregado').get_by_text('Ver pedido').first.click()
+            expect(page.locator('.order-detail')).to_contain_text('118.00')
+            expect(page.locator('.timeline li')).to_have_count(5)
             page.get_by_role('button', name='Cerrar sesión').click()
             expect(page.get_by_role('heading', name='Iniciar sesión')).to_be_visible()
         finally:
             browser.close()
+
+
+@contextmanager
+def base_temporal(scratch):
+    if '--postgres' not in sys.argv:
+        yield f"DATABASES = {{'default': {{'ENGINE': 'django.db.backends.sqlite3', 'NAME': {str(scratch / 'demo.sqlite3')!r}}}}}\n"
+        return
+
+    import psycopg
+    from dotenv import load_dotenv
+    load_dotenv(BACKEND / '.env')
+    nombre = 'erp_e2e_' + uuid4().hex
+    with psycopg.connect(
+        dbname=os.environ['POSTGRES_DB'], user=os.environ['POSTGRES_USER'],
+        password=os.environ.get('POSTGRES_PASSWORD', ''),
+        host=os.getenv('POSTGRES_HOST', 'localhost'), port=os.getenv('POSTGRES_PORT', '5432'),
+        autocommit=True,
+    ) as conexion:
+        conexion.execute(f'CREATE DATABASE {nombre}')
+        try:
+            yield f"DATABASES['default']['NAME'] = '{nombre}'\n"
+        finally:
+            conexion.execute(f'DROP DATABASE {nombre} WITH (FORCE)')
 
 
 def main():
@@ -79,12 +123,11 @@ def main():
     servidor = f'http://127.0.0.1:{puerto_django}'
     sitio = f'http://127.0.0.1:{puerto_vite}'
     clave = token_urlsafe(18)
-    with TemporaryDirectory(prefix='erp-e2e-') as temporal:
+    with TemporaryDirectory(prefix='erp-e2e-') as temporal, base_temporal(Path(temporal)) as configuracion:
         scratch = Path(temporal)
         (scratch / 'config_e2e.py').write_text(
             "from config.settings import *\n"
-            f"DATABASES = {{'default': {{'ENGINE': 'django.db.backends.sqlite3', "
-            f"'NAME': {str(scratch / 'demo.sqlite3')!r}}}}}\n"
+            f"{configuracion}"
             "INTEGRACION_SIMULADA = True\n"
             "INTEGRACION_DEMO_INDISPONIBLES = frozenset()\n"
             "INTEGRACION_DEMO_RECHAZAR_COBRO = False\n"

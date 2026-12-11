@@ -151,7 +151,7 @@ table th { color: var(--muted); font-size: .73rem; }
   .workspace, .login-page { grid-template-columns: 1fr; }
   .sidebar { position: static; height: auto; padding: .65rem; }
   .sidebar-brand { margin: 0 0 .6rem; }
-  .sidebar nav { grid-template-columns: repeat(3, 1fr); }
+  .sidebar nav { grid-template-columns: repeat(2, 1fr); }
   .sidebar nav button { justify-content: center; gap: .27rem; padding: .48rem .17rem; }
   .sidebar-store { margin-top: .55rem; width: auto; align-self: flex-end; padding: .35rem .55rem; }
   .sidebar-footer, .section-trail, .user-name { display: none; }
