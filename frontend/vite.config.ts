@@ -2,12 +2,14 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+const backend = process.env.ERP_VITE_BACKEND || 'http://127.0.0.1:8000'
+
 export default defineConfig({
   server: {
     proxy: {
-      '/api': 'http://127.0.0.1:8000',
-      '/admin': 'http://127.0.0.1:8000',
-      '/static': 'http://127.0.0.1:8000',
+      '/api': backend,
+      '/admin': backend,
+      '/static': backend,
     },
   },
   plugins: [
