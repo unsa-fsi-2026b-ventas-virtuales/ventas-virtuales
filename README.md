@@ -235,3 +235,17 @@ locales aleatorios, usa una base de datos desechable y comprueba toda la venta:
 .\backend\.venv\Scripts\python.exe -m pip install playwright
 .\backend\.venv\Scripts\python.exe scripts\verificar-navegador.py
 ~~~
+
+## Verificación por rol y demostración PostgreSQL
+
+Consulta la [matriz de ocho roles](ROLE_COVERAGE.md), el [tablero y alcance](docs/CONTROL_PRODUCTO.md), los [diagramas de ejecución](docs/ARQUITECTURA_EJECUTABLE.md) y la [demo en Swagger con JSON](docs/DEMO_API.md).
+
+Para conservar ventas manuales usa una base PostgreSQL 16 dedicada y vacía. Configura POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST y POSTGRES_PORT en backend/.env antes de ejecutar setup.ps1. Usa INTEGRACION_SIMULADA=1. Aplica la semilla y crea un operador en esa base. Reinicia los procesos tras cambiar el entorno. Una configuración sin POSTGRES_DB usa SQLite.
+
+Para verificar todo automáticamente instala Edge y Playwright como se indica arriba. Usa una cuenta de pruebas con CREATEDB y una base exclusiva para QA, sin otras ejecuciones simultáneas. Django crea y destruye su base de pruebas. El recorrido en Edge crea otra base aleatoria erp_e2e_, aplica migraciones y la elimina al terminar. Los pedidos manuales permanecen en la base configurada.
+
+~~~powershell
+.\scripts\test.ps1 -Postgres -Navegador
+~~~
+
+Sin -Navegador se ejecutan Django y la compilación. Sin -Postgres el recorrido del navegador usa SQLite temporal. El panel de pedidos pagina diez resultados por consulta. GET de clientes, artículos y pedidos admite page y page_size (máximo 100). Sin ambos parámetros conserva la lista original. El CSV y los indicadores consideran el filtro completo.
