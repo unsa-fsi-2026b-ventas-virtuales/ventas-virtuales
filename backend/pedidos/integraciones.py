@@ -27,6 +27,7 @@ class CobroRechazado(APIException):
 
 class IntegracionVentas(Protocol):
     def comprobar(self, operacion: Operacion) -> None: ...
+    def referencia(self, operacion: Operacion, pedido: str) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,20 @@ class IntegracionSimulada:
             raise CobroRechazado()
 
 
+    def referencia(self, operacion: Operacion, pedido: str) -> str:
+        self.comprobar(operacion)
+        prefijo = {
+            Operacion.RESERVA: 'RES',
+            Operacion.COMPROBANTE: 'COMP',
+            Operacion.DESPACHO: 'DESP',
+        }[operacion]
+        return f'SIM-{prefijo}-{pedido}'
+
+
 class IntegracionSinConfigurar:
+    def referencia(self, operacion: Operacion, pedido: str) -> str:
+        raise IntegracionNoDisponible(f'Falta el proveedor de {operacion.value} para el pedido.')
+
     def comprobar(self, operacion: Operacion) -> None:
         raise IntegracionNoDisponible(
             f'No hay un adaptador externo configurado para {operacion.value}.'
