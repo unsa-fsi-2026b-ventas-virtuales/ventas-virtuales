@@ -110,3 +110,21 @@ La migración 0003 amplía precios y totales a decimal 14,2 y cambia la
 unicidad de clientes a la pareja tipo y número de documento. El alta valida
 el medio de pago, exige RUC de 11 dígitos para factura y conserva al operador
 autenticado en la auditoría.
+
+### Comandos de PowerShell
+
+Desde la raíz del repositorio:
+
+    ./scripts/setup.ps1
+    ./scripts/seed-demo.ps1
+    ./scripts/test.ps1
+
+Para iniciar la aplicación, ejecuta estos dos comandos en terminales
+distintas. Abre http://127.0.0.1:5173 y entra con un operador staff.
+
+    ./scripts/start.ps1 -Servicio backend
+    ./scripts/start.ps1 -Servicio frontend
+
+El script de instalación conserva el archivo .env existente. Si quieres
+usar PostgreSQL, configura la conexión en ese archivo antes de ejecutar
+las migraciones. El rol de pruebas debe poder crear la base temporal.
