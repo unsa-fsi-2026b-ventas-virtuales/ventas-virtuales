@@ -22,3 +22,12 @@ cierre de sesión, búsqueda e ingresos de pedidos entregados.
 El comando poblar_datos se ejecutó dos veces. La migración 0002 se aplicó en
 SQLite. La CI se configuró para PostgreSQL 16. El resultado de esa ejecución
 depende del runner de GitHub.
+
+## Regresión de reportes y modelo
+
+En Windows pasaron 20 pruebas con SQLite y se omitió la prueba de concurrencia
+exclusiva de PostgreSQL. Se volvió a aplicar la migración en una base limpia
+para Edge. La captura del reporte registra el filtro por estado y la descarga
+se comprobó leyendo el CSV. Las pruebas cubren filtros inconsistentes,
+permisos, precisión 14,2, factura, unicidad documental y valores que una hoja
+de cálculo podría interpretar como fórmulas.

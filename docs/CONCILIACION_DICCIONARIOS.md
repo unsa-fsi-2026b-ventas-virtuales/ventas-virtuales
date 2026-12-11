@@ -89,3 +89,12 @@ A es alfanumérico y N es decimal. La tabla reproduce la nomenclatura y los tipo
 
 Las fechas son DateField y DateTimeField en Django. Los importes del modelo actual usan precisión 12,2 en lugar de 14,2. Cliente usa unicidad de CliDocNum en lugar de la pareja documental. Las referencias a cliente y artículo son códigos consultados por la aplicación. Las líneas e historial sí tienen FK respecto del pedido. La instantánea ArtNom es un campo local adicional. Los catálogos SUNAT permanecen como códigos y no como FK físicas. Véase la [matriz de integración](INTEGRATION_MATRIX.md).
 
+
+## Implementado en la migración 0003
+
+La observación histórica sobre precisión 12,2 se corrigió para precios,
+subtotales, IGV y total. Stock y cantidades conservan precisión 12,2. Se
+implementó la unicidad de la pareja DocIdeTip, CliDocNum. Se registra el
+usuario autenticado como actor del alta. La validación para factura comprueba
+el tipo RUC y la longitud numérica. La verificación tributaria externa y los
+catálogos normativos físicos siguen pendientes.

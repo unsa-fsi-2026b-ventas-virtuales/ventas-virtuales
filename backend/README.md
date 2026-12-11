@@ -95,3 +95,18 @@ Usa un entorno local con datos ficticios y habilita INTEGRACION_SIMULADA=1.
 Ejecuta manage.py vencer_reservas para anular pedidos sin pago cuya reserva
 local haya vencido y devolver su stock. Si se requiere ejecución periódica,
 programa el comando en el entorno de despliegue.
+
+## Reportes y validaciones ampliadas
+
+La consulta de pedidos, el tablero y el CSV comparten los parámetros desde,
+hasta y estado. Las fechas son inclusivas y se refieren a la fecha de emisión
+del pedido. Los importes del tablero cuentan ventas completadas de acuerdo
+con el estado y las referencias de la demostración. Los productos más
+vendidos se ordenan por unidades. Los importes diarios usan la fecha del
+pedido y muestran hasta las 30 fechas más recientes con ventas. El CSV
+requiere sesión staff, como el tablero.
+
+La migración 0003 amplía precios y totales a decimal 14,2 y cambia la
+unicidad de clientes a la pareja tipo y número de documento. El alta valida
+el medio de pago, exige RUC de 11 dígitos para factura y conserva al operador
+autenticado en la auditoría.
