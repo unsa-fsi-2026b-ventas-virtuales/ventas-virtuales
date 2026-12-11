@@ -184,7 +184,7 @@ def registrar_pedido(validated_data):
     PedidoDetalle.objects.bulk_create(lineas)
     pedido.save(update_fields=['PedSubTot', 'PedIgvImp', 'PedTotImp'])
     PedidoHistorial.objects.create(
-        HisEstCod=f'HIS-{uuid4().hex}', PedCod=pedido, HisEstNue=EstadoPedido.REGISTRADO,
+        HisEstCod=f'HIS-{uuid4().hex}', PedCod=pedido, HisEstNue=Estado.REGISTRADO,
         HisEstMot='Registro inicial del pedido virtual', HisRegAct=pedido.PedRegAct,
     )
     return pedido
