@@ -134,15 +134,13 @@ cd ..
 
 Elige tu usuario y contraseña. Cada integrante crea su propia cuenta en su base local. Si comparten una instalación, el responsable de esa base puede crear cuentas staff individuales y comunicar las credenciales por privado. El repositorio público solo incluye el ejemplo de configuración.
 
-Abre dos terminales en la raíz:
+Desde la raíz, inicia los dos servicios con un comando.
 
 ~~~powershell
-.\scripts\start.ps1 -Servicio backend
+.\scripts\start.ps1
 ~~~
 
-~~~powershell
-.\scripts\start.ps1 -Servicio frontend
-~~~
+Detén ambos con `.\scripts\stop.ps1`. Ambos scripts aceptan `-Servicio backend` o `-Servicio frontend`. El arranque comprueba los puertos y guarda registros locales ignorados por Git. Usa la misma carpeta para detenerlos.
 
 Entra al [panel de Ventas Virtuales](http://127.0.0.1:5173/). La [vista de tienda](http://127.0.0.1:5173/tienda) permite explorar los productos activos y ver su disponibilidad sin iniciar sesión. El equipo usa el panel para registrar pedidos asociados a clientes y simular el pago, despacho y entrega. La tienda actual es una vitrina de consulta y el registro del pedido lo realiza el operador.
 
