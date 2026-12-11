@@ -14,3 +14,10 @@ Edge de escritorio con Playwright, Django y Vite en loopback y base SQLite desec
 La primera corrida detectó un origen CSRF inválido para el proxy Vite. El origen se hizo configurable y se aprobó la repetición completa.
 
 [Evidencia en PNG](../capturas) · [CI con PostgreSQL 16](https://github.com/unsa-fsi-2026b-ventas-virtuales/ventas-virtuales/actions/runs/48596232026).
+
+## Verificación de reportes
+
+En una base limpia se completó otra venta de S/ 118.00 y se aplicó el filtro
+ENTREGADO desde la pantalla de pedidos. Edge mostró un pedido y descargó un
+CSV con exactamente una fila de datos. Se verificaron el código del pedido,
+el estado y el importe guardado. [Captura del reporte](../capturas/04_reporte_filtrado.png).
