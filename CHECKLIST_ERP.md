@@ -24,9 +24,11 @@ El listado externo de 26 áreas mencionado en el encargo todavía está pendient
 | 18. Despacho y entrega | COMPLETADO Y VERIFICADO | Demo conserva referencias e historial y bloquea transiciones prematuras. |
 | 19. Cierre de venta | COMPLETADO Y VERIFICADO | La entrega exige pago, comprobante y despacho. No se agrega un estado ajeno al diccionario. |
 | 20. Indicadores e historial | COMPLETADO Y VERIFICADO | API y Edge verifican ingreso del caso y trazabilidad; reportes usan datos persistidos. |
-| 21. Filtros, CSV y paginación | PARCIALMENTE IMPLEMENTADO | Prioridad media. Filtros/CSV verificados. pedidos/views.py y frontend/src/App.tsx usan listados sin paginación. Introducir versión o navegación compatible antes de trabajar con volúmenes grandes. |
-| 22. OpenAPI | COMPLETADO Y VERIFICADO | backend/pedidos/openapi.json describe las rutas principales, autenticación y fallos. |
+| 21. Filtros, CSV y paginación | COMPLETADO Y VERIFICADO | API paginada opcional para artículos, clientes y pedidos. React pagina los pedidos y conserva el filtro. Los indicadores y CSV abarcan el conjunto filtrado. |
+| 22. OpenAPI y Swagger | COMPLETADO Y VERIFICADO | /api/swagger/ usa recursos locales y sesión del operador. docs/DEMO_API.md incluye peticiones y respuestas. |
 | 23. Integraciones y recuperación | PARCIALMENTE IMPLEMENTADO | Prioridad alta para modo real. Las contingencias locales revierten cambios y permiten reintentar. pedidos/integraciones.py tiene selección explícita, sin conectores remotos ni conciliación entre servicios. |
 | 24. Pruebas críticas | COMPLETADO Y VERIFICADO | Django, PostgreSQL CI y flujo de navegador. docs/TEST_REPORT.md recoge resultados y entorno. |
 | 25. Compilación y frontend | COMPLETADO Y VERIFICADO | npm run build, pruebas de interfaz en Edge y diseño operativo diferenciado de la vitrina. |
 | 26. Git y entrega | BLOQUEADO PARA MAIN | La rama de entrega está publicada. La protección de main exige revisión de otro colaborador. El PR #3 conserva los cambios y la solicitud de revisión. |
+
+Consultar [evidencias por rol](ROLE_COVERAGE.md) y [tablero](docs/CONTROL_PRODUCTO.md).

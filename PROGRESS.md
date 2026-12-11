@@ -39,3 +39,11 @@ repetible en Edge. Los fallos verificados conservan existencias, estado e
 historial y permiten reintentar. CHECKLIST_ERP.md recoge los hallazgos
 pendientes de los criterios adjuntos. El listado externo de 26 áreas todavía
 no se adjuntó. Los contratos reales y la revisión para main siguen pendientes.
+
+## Auditoría de los ocho roles
+
+El estado vigente está en ROLE_COVERAGE.md. Se registraron los issues #4–11 con seis asignaciones verificadas. Faltan cuentas confirmadas para DevOps y Patrones. El token disponible carece de alcance Projects, por lo que el tablero está en docs/CONTROL_PRODUCTO.md.
+
+Se agregaron Swagger local con CSRF, directorio de clientes, paginación, arranque conjunto y cierre controlado. El alta transaccional pasó al servicio y las referencias al adaptador. El primer ensayo tras la extracción detectó una referencia errónea al estado inicial. Se corrigió en a7d8b13 y se repitió la suite completa. Pasaron 37 pruebas con PostgreSQL 16.16 en Windows, compilación y flujo en Edge. Véase docs/TEST_REPORT.md.
+
+La aprobación del PR #3, los contratos de terceros y la conciliación de claves siguen pendientes. Ningún resultado acredita contribuciones personales de los responsables asignados.
