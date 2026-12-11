@@ -15,6 +15,9 @@ export function App() {
   const [errorCarga, setErrorCarga] = useState('');
   const [referenciaPago, setReferenciaPago] = useState('');
   const [montoPago, setMontoPago] = useState('');
+  const [filtros, setFiltros] = useState({ desde: '', hasta: '', estado: '' });
+  const [filtrosAplicados, setFiltrosAplicados] = useState<Record<string, string>>({});
+  const [consultando, setConsultando] = useState(false);
   const [resumen, setResumen] = useState<{
     total: number; estados: Record<string, number>; ingresos_completados: string;
   } | null>(null);
@@ -39,8 +42,53 @@ export function App() {
   const [motivoEstado, setMotivoEstado] = useState<string>('');
 
   const cargarIndicadores = async () => {
-    const { data } = await api.get('/indicadores/');
+    const { data } = await api.get('/indicadores/', { params: filtrosAplicados });
     setResumen(data);
+  };
+
+  const parametrosReporte = () =>
+    Object.fromEntries(Object.entries(filtros).filter(([, valor]) => valor));
+
+  const consultarReporte = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAlerta(null);
+    setConsultando(true);
+    try {
+      const params = parametrosReporte();
+      const [listado, indicadores] = await Promise.all([
+        api.get<I1T_PEDIDO[]>('/pedidos/', { params }),
+        api.get('/indicadores/', { params }),
+      ]);
+      setFiltrosAplicados(params);
+      setPedidos(listado.data);
+      setPedidoSeleccionado(null);
+      setResumen(indicadores.data);
+    } catch {
+      setAlerta({ tipo: 'error', msg: 'No se pudo consultar el reporte. Revisa las fechas.' });
+    } finally {
+      setConsultando(false);
+    }
+  };
+
+  const descargarReporte = async () => {
+    try {
+      const { data } = await api.get<Blob>('/reportes/pedidos.csv', {
+        params: filtrosAplicados, responseType: 'blob',
+      });
+      const url = URL.createObjectURL(data);
+      const enlace = document.createElement('a');
+      enlace.href = url;
+      enlace.download = 'pedidos.csv';
+      enlace.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setAlerta({ tipo: 'error', msg: 'No se pudo exportar el reporte. Revisa las fechas.' });
+    }
+  };
+
+  const refrescarPedidos = async () => {
+    const { data } = await api.get<I1T_PEDIDO[]>('/pedidos/', { params: filtrosAplicados });
+    setPedidos(data);
   };
 
   const refrescarCatalogo = async () => {
@@ -264,7 +312,7 @@ export function App() {
       setPedidos((actuales) => [
         pedidoRegistrado, ...actuales.filter((pedido) => pedido.PedCod !== pedidoRegistrado.PedCod),
       ]);
-      void Promise.allSettled([refrescarCatalogo(), cargarIndicadores()]);
+      void Promise.allSettled([refrescarCatalogo(), cargarIndicadores(), refrescarPedidos()]);
       setCarrito([]);
       setPedSolCod(`SOL-${Date.now()}`);
       setPedidoSeleccionado(pedidoRegistrado);
@@ -306,7 +354,7 @@ export function App() {
       const { data: pedidoActualizado } = await api.get<I1T_PEDIDO>(ruta);
       setReferenciaPago('');
       setMontoPago('');
-      void Promise.allSettled([refrescarCatalogo(), cargarIndicadores()]);
+      void Promise.allSettled([refrescarCatalogo(), cargarIndicadores(), refrescarPedidos()]);
       setPedidos(
         pedidos.map((p) =>
           p.PedCod === pedidoSeleccionado.PedCod ? pedidoActualizado : p
@@ -697,6 +745,31 @@ export function App() {
         {/* VISTA 3: LISTADO, SEGUIMIENTO Y CAMBIO DE ESTADO (READ / UPDATE / ANULAR) */}
         {pestana === 'pedidos' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <form onSubmit={consultarReporte}
+              className="col-span-full flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
+              <label className="grid gap-1 text-sm">Desde
+                <input type="date" value={filtros.desde} max={filtros.hasta || undefined}
+                  onChange={(e) => setFiltros({ ...filtros, desde: e.target.value })} />
+              </label>
+              <label className="grid gap-1 text-sm">Hasta
+                <input type="date" value={filtros.hasta} min={filtros.desde || undefined}
+                  onChange={(e) => setFiltros({ ...filtros, hasta: e.target.value })} />
+              </label>
+              <label className="grid gap-1 text-sm">Estado del pedido
+                <select value={filtros.estado} onChange={(e) => setFiltros({ ...filtros, estado: e.target.value })}>
+                  <option value="">Todos</option>
+                  {['REGISTRADO', 'PAGADO', 'RESERVADO', 'EN_ENVIO', 'ENTREGADO', 'ANULADO'].map((estado) => (
+                    <option key={estado} value={estado}>{estado}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" disabled={consultando} className="rounded bg-slate-900 px-3 py-2 text-sm text-white">
+                {consultando ? 'Consultando…' : 'Filtrar pedidos'}
+              </button>
+              <button type="button" onClick={descargarReporte} className="rounded border border-slate-300 px-3 py-2 text-sm">
+                Descargar CSV
+              </button>
+            </form>
             {/* Tabla de Pedidos Registrados */}
             <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-6">
               <h2 className="text-lg font-bold mb-4">
