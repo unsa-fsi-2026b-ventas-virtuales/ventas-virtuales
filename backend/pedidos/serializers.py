@@ -72,6 +72,8 @@ class PedidoSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         detalles = validated_data.pop('detalles')
+        actor = validated_data.pop('PedRegAct', 'sistema')
+        validated_data.setdefault('MonCod', 'PEN')
         cantidades = Counter()
         for detalle in detalles:
             if detalle['DetCan'] <= 0:
@@ -81,7 +83,7 @@ class PedidoSerializer(serializers.ModelSerializer):
         pedido, creado = Pedido.objects.get_or_create(
             PedSolCod=validated_data['PedSolCod'],
             defaults={
-                **validated_data, 'PedCod': f'PED-{uuid4().hex}',
+                **validated_data, 'PedCod': f'PED-{uuid4().hex}', 'PedRegAct': actor,
                 'PedFecEmi': localdate(), 'PedSubTot': 0, 'PedIgvImp': 0, 'PedTotImp': 0,
             },
         )
@@ -99,8 +101,21 @@ class PedidoSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'integracion': 'No hay un adaptador de Almacén configurado.'})
         if pedido.MonCod != 'PEN':
             raise serializers.ValidationError({'MonCod': 'La moneda admitida es PEN.'})
-        if not Cliente.objects.filter(CliCod=pedido.CliCod, CliEstReg='A').exists():
+        cliente = Cliente.objects.filter(CliCod=pedido.CliCod, CliEstReg='A').first()
+        if cliente is None:
             raise serializers.ValidationError({'CliCod': 'El cliente debe existir y estar activo.'})
+
+        if pedido.DocTipCod not in {'01', '03'}:
+            raise serializers.ValidationError({'DocTipCod': 'Selecciona factura o boleta.'})
+        if pedido.DocTipCod == '01' and (
+            cliente.DocIdeTip != '6' or len(cliente.CliDocNum) != 11
+            or not cliente.CliDocNum.isascii() or not cliente.CliDocNum.isdecimal()
+        ):
+            raise serializers.ValidationError({'DocTipCod': 'La factura requiere un RUC de 11 dígitos.'})
+        if pedido.MedCod not in {'TRANSFERENCIA', 'TARJETA', 'BILLETERA'}:
+            raise serializers.ValidationError({'MedCod': 'El medio de pago no está habilitado.'})
+        if len(pedido.PedDirEnt) > 250:
+            raise serializers.ValidationError({'PedDirEnt': 'La dirección admite hasta 250 caracteres.'})
 
         subtotal = Decimal('0')
         lineas = []
@@ -122,8 +137,8 @@ class PedidoSerializer(serializers.ModelSerializer):
         pedido.PedSubTot = subtotal
         pedido.PedIgvImp = (subtotal * Decimal('0.18')).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
         pedido.PedTotImp = subtotal + pedido.PedIgvImp
-        if pedido.PedTotImp > Decimal('9999999999.99'):
-            raise serializers.ValidationError({'detalles': 'El importe supera el limite admitido.'})
+        if not Decimal('0') < pedido.PedTotImp <= Decimal('999999999999.99'):
+            raise serializers.ValidationError({'detalles': 'El importe debe ser positivo y estar dentro del límite admitido.'})
 
         pedido.referencias.create(
             RefTip=ReferenciaExterna.Tipo.RESERVA, RefExt=f'SIM-RES-{pedido.PedCod}',
@@ -140,8 +155,6 @@ class PedidoSerializer(serializers.ModelSerializer):
 
 class CambioEstadoSerializer(serializers.Serializer):
     HisEstNue = serializers.ChoiceField(choices=EstadoPedido.choices)
-    HisEstMot = serializers.CharField(required=False, allow_blank=True, default='')
-
-
+    HisEstMot = serializers.CharField(required=False, allow_blank=True, default='', max_length=500)
     RefExt = serializers.CharField(required=False, max_length=100)
-    Monto = serializers.DecimalField(required=False, max_digits=12, decimal_places=2)
+    Monto = serializers.DecimalField(required=False, max_digits=14, decimal_places=2)

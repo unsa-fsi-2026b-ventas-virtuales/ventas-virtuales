@@ -14,8 +14,8 @@ class EstadoPedido(models.TextChoices):
 
 class Cliente(models.Model):
     CliCod = models.CharField(max_length=50, primary_key=True, verbose_name="Código de Cliente")
-    DocIdeTip = models.CharField(max_length=2, verbose_name="Tipo de Documento (1: DNI, 6: RUC)")
-    CliDocNum = models.CharField(max_length=20, unique=True, verbose_name="Número de Documento")
+    DocIdeTip = models.CharField(max_length=32, verbose_name="Tipo de Documento (1: DNI, 6: RUC)")
+    CliDocNum = models.CharField(max_length=64, verbose_name="Número de Documento")
     CliNom = models.CharField(max_length=255, verbose_name="Nombre / Razón Social")
     CliCor = models.EmailField(max_length=150, verbose_name="Correo Electrónico")
     CliDirEnt = models.TextField(verbose_name="Dirección de Entrega")
@@ -23,6 +23,9 @@ class Cliente(models.Model):
 
     class Meta:
         db_table = 'i1m_cliente'
+        constraints = [
+            models.UniqueConstraint(fields=['DocIdeTip', 'CliDocNum'], name='cliente_tipo_numero_unico'),
+        ]
         verbose_name = 'Cliente'
         verbose_name_plural = 'Clientes'
 
@@ -34,7 +37,7 @@ class Articulo(models.Model):
     ArtCod = models.CharField(max_length=50, primary_key=True, verbose_name="Código de Artículo")
     ArtNom = models.CharField(max_length=255, verbose_name="Nombre del Artículo")
     UniMedCod = models.CharField(max_length=10, default='NIU', verbose_name="Unidad de Medida (SUNAT Tabla 6)")
-    ArtPreUni = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Precio Unitario")
+    ArtPreUni = models.DecimalField(max_digits=14, decimal_places=2, verbose_name="Precio Unitario")
     ArtStkDis = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Stock Disponible")
     ArtEstReg = models.CharField(max_length=1, default='A', verbose_name="Estado de Registro (A/I)")
 
@@ -56,9 +59,9 @@ class Pedido(models.Model):
     MedCod = models.CharField(max_length=50, verbose_name="Medio de Pago (SUNAT Tabla 1)")
     DocTipCod = models.CharField(max_length=5, verbose_name="Tipo Comprobante (01: Factura, 03: Boleta)")
     PedDirEnt = models.TextField(verbose_name="Dirección de Entrega")
-    PedSubTot = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Subtotal")
-    PedIgvImp = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Impuesto IGV (18%)")
-    PedTotImp = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Total Importe")
+    PedSubTot = models.DecimalField(max_digits=14, decimal_places=2, verbose_name="Subtotal")
+    PedIgvImp = models.DecimalField(max_digits=14, decimal_places=2, verbose_name="Impuesto IGV (18%)")
+    PedTotImp = models.DecimalField(max_digits=14, decimal_places=2, verbose_name="Total Importe")
     PedEstAct = models.CharField(
         max_length=20,
         choices=EstadoPedido.choices,
@@ -84,8 +87,8 @@ class PedidoDetalle(models.Model):
     ArtCod = models.CharField(max_length=50, verbose_name="Código de Artículo")
     ArtNom = models.CharField(max_length=255, verbose_name="Nombre de Artículo")
     DetCan = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Cantidad")
-    DetPreUni = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Precio Unitario")
-    DetSubLin = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Subtotal Línea")
+    DetPreUni = models.DecimalField(max_digits=14, decimal_places=2, verbose_name="Precio Unitario")
+    DetSubLin = models.DecimalField(max_digits=14, decimal_places=2, verbose_name="Subtotal Línea")
 
     class Meta:
         db_table = 'i1t_pedido_det'
