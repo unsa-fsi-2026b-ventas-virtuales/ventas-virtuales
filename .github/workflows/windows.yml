@@ -1,0 +1,54 @@
+name: Instalacion limpia en Windows
+on:
+  push:
+    branches: [main, ci/verificacion-windows]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'backend/**'
+      - 'frontend/**'
+      - '.github/workflows/windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  instalacion:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar desde cero y cargar datos ficticios
+        shell: pwsh
+        run: |
+          ./scripts/setup.ps1
+          ./scripts/seed-demo.ps1
+      - name: Verificar el panel, la API y la liberación de puertos
+        shell: pwsh
+        run: |
+          try {
+            ./scripts/start.ps1
+            $web = Invoke-WebRequest http://127.0.0.1:5173/
+            $catalogo = Invoke-RestMethod http://127.0.0.1:5173/api/vitrina/
+            if ($web.StatusCode -ne 200 -or $catalogo.ArtCod -notcontains 'ART-001') {
+              throw 'El panel o los datos de la vitrina no están disponibles.'
+            }
+            Write-Output "Panel HTTP 200. Catálogo con $($catalogo.Count) artículos."
+          } finally {
+            ./scripts/stop.ps1
+          }
+          $puertos = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
+          if (5173 -in $puertos -or 8000 -in $puertos) { throw 'Quedaron servicios abiertos.' }
+          Write-Output 'Puertos 5173 y 8000 liberados.'
+      - name: Comprobar migraciones, pruebas Django y compilación de React
+        shell: pwsh
+        run: ./scripts/test.ps1
