@@ -1,192 +1,210 @@
-# Ventas Virtuales · ERP Académico
+# Ventas Virtuales | ERP académico de la UNSA
 
-> Módulo de **Ventas Virtuales** de la **Tribu Ingresos** del ERP académico.
-> Gestiona los pedidos realizados por canal digital: desde la consulta del catálogo hasta el seguimiento del pedido, integrándose con los demás módulos del ERP sin duplicar sus funciones.
+[![Verificación del ERP](https://github.com/unsa-fsi-2026b-ventas-virtuales/ventas-virtuales/actions/workflows/verificar.yml/badge.svg?branch=main)](https://github.com/unsa-fsi-2026b-ventas-virtuales/ventas-virtuales/actions/workflows/verificar.yml)
+[![Instalación en Windows](https://github.com/unsa-fsi-2026b-ventas-virtuales/ventas-virtuales/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/unsa-fsi-2026b-ventas-virtuales/ventas-virtuales/actions/workflows/windows.yml)
 
-| | |
-|---|---|
-| **Universidad** | Universidad Nacional de San Agustín de Arequipa |
-| **Escuela** | Ingeniería de Sistemas · Facultad de Ingeniería de Producción y Servicios |
-| **Asignatura** | Fundamentos de Sistemas de Información · Grupo B · 2026-B |
-| **Docente** | Juarez Bueno Juan Carlos |
-| **Metodología** | Scrum |
+**Tribu Ingresos** · Fundamentos de Sistemas de Información · Grupo B · 2026-B
 
----
+El visitante explora la tienda y consulta la disponibilidad de los productos. Desde el panel interno, un operador elige al cliente, prepara el pedido y sigue la venta hasta la entrega.
 
-## Contenido
-1. [Objetivo](#objetivo)
-2. [Alcance del MVP](#alcance-del-mvp)
-3. [Arquitectura](#arquitectura)
-4. [Stack tecnológico](#stack-tecnológico)
-5. [Estructura del repositorio](#estructura-del-repositorio)
-6. [Primeros pasos](#primeros-pasos)
-7. [Flujo de trabajo](#flujo-de-trabajo)
-8. [Equipo y roles](#equipo-y-roles)
-9. [Documentación](#documentación)
+[Instalar en Windows](#primeros-pasos) · [Probar una venta](#venta-de-prueba) · [Resolver problemas](#solución-de-problemas) · [Ver la arquitectura](#arquitectura) · [Consultar la documentación](#documentación)
 
----
+![Catálogo del operador con buscador, categorías, precios y existencias](docs/capturas/catalogo.png)
+
+> **Entorno de demostración.** Los pedidos se guardan en tu base local. El sistema simula las respuestas de Almacén, Caja de Ingresos, Comprobantes y Distribución. Usa datos ficticios. No se realizan cargos bancarios ni se emiten comprobantes fiscales.
+
+## Primeros pasos
+
+### 1. Comprueba los requisitos
+
+Instala [Git para Windows](https://git-scm.com/download/win), [Python 3.13](https://www.python.org/downloads/windows/) con el lanzador `py` y [Node.js](https://nodejs.org/) con npm (versión de Node 20 o superior). La prueba automática de Windows usa Node 24. Para la primera ejecución basta con SQLite, incluido con Python.
+
+Abre PowerShell y comprueba que estos comandos muestran las versiones instaladas.
+
+```powershell
+git --version
+py -3.13 --version
+node --version
+npm.cmd --version
+```
+
+### 2. Descarga la versión estable e instala las dependencias
+
+```powershell
+git clone --branch main https://github.com/unsa-fsi-2026b-ventas-virtuales/ventas-virtuales.git
+Set-Location ventas-virtuales
+.\scripts\setup.ps1
+.\scripts\seed-demo.ps1
+```
+
+- [setup.ps1](scripts/setup.ps1) prepara `backend/.venv`, instala los [paquetes de Python](backend/requirements.txt), crea `backend/.env` si falta, aplica las migraciones y ejecuta `npm ci` con el [archivo de versiones](frontend/package-lock.json).
+- [seed-demo.ps1](scripts/seed-demo.ps1) carga 13 artículos, clientes ficticios y un pedido de ejemplo. Si repites la carga, conserva el inventario existente.
+
+Cuando aparezca **Datos ficticios de demostración preparados**, continúa desde la misma carpeta. Para empezar directamente con PostgreSQL, consulta la [configuración opcional](#postgresql-opcional) antes de cargar los datos.
+
+### 3. Crea tu cuenta local e inicia el ERP
+
+```powershell
+.\backend\.venv\Scripts\python.exe backend\manage.py createsuperuser
+.\scripts\start.ps1
+```
+
+Elige tu usuario y contraseña cuando Django los solicite. La contraseña no se muestra mientras escribes. Cada base local tiene sus propias cuentas. Para una instalación compartida, el administrador puede crear cuentas individuales de personal autorizado (`staff`). Mantén las credenciales y el archivo `.env` fuera de Git.
+
+| Acceso local | Para qué sirve |
+| --- | --- |
+| [Tienda pública](http://127.0.0.1:5173/tienda) | Consultar artículos activos sin iniciar sesión. Muestra disponibilidad sin revelar cantidades exactas. |
+| [Panel de ventas](http://127.0.0.1:5173/) | Iniciar sesión, consultar clientes, gestionar el catálogo de prueba y procesar pedidos. |
+| [Swagger](http://127.0.0.1:5173/api/swagger/) | Explorar la API desde la sesión del operador y probar los [ejemplos JSON](docs/DEMO_API.md). |
+| [Esquema OpenAPI](http://127.0.0.1:5173/api/esquema/) | Consultar el contrato de la API. |
+
+Los enlaces locales funcionan en la computadora que ejecuta el ERP. Abre el panel en el puerto **5173**. Django atiende la API en el **8000**.
+
+<details>
+<summary>Ver el inicio de sesión y la tienda en pantalla móvil</summary>
+
+<p align="center">
+  <img src="docs/capturas/acceso.png" width="66%" alt="Acceso del operador con enlace a la tienda pública">
+  <img src="docs/capturas/tienda-movil.png" width="22%" alt="Vitrina pública en un teléfono">
+</p>
+
+</details>
+
+### 4. Detén o vuelve a iniciar los servicios
+
+Al terminar, ejecuta `.\scripts\stop.ps1`. Para la siguiente sesión basta con `.\scripts\start.ps1`. Ambos scripts aceptan `-Servicio backend` o `-Servicio frontend` para controlar un proceso por separado.
+
+## Venta de prueba
+
+**Caso de ejemplo.** Comercial Arequipa S.A.C. solicita dos teclados con factura y entrega en Yanahuara.
+
+1. En **Clientes**, busca el RUC ficticio `20601234567` y selecciona **Elegir para pedido**.
+2. En **Catálogo**, busca `teclado` y agrega dos unidades del artículo `ART-001`. Abre **Ver carrito**.
+3. Comprueba la dirección, la factura y la transferencia. Con los precios iniciales, dos unidades de S/ 50 dan S/ 100 de subtotal y S/ 18 de IGV. Selecciona **Registrar pedido**.
+
+   ![Carrito con dos teclados, factura, transferencia y total de S/ 118](docs/capturas/carrito.png)
+
+4. En el pedido recién creado, escribe una referencia ficticia que no hayas usado antes. Prueba con **S/ 119**. El sistema rechaza el importe y conserva el estado **Por cobrar**.
+5. Corrige el monto a **S/ 118** y selecciona **Confirmar pago**. Continúa con **Confirmar reserva y comprobante**, **Registrar despacho** y **Confirmar entrega**.
+6. En **Pedidos**, filtra por **Entregado**, revisa el historial y descarga el CSV. La venta suma S/ 118 al indicador de ingresos completados. Los pedidos que siguen por cobrar quedan fuera de ese importe.
+
+![Pedido entregado con historial y total de ingresos completados](docs/capturas/entrega.png)
+
+El número de pedidos depende de los datos que ya tenga tu instalación. El panel muestra diez pedidos por página. El CSV y los indicadores abarcan todo el resultado filtrado.
+
+<details>
+<summary>Qué ocurre con el stock y los pedidos sin pago</summary>
+
+Al registrar el pedido, el sistema aparta las unidades durante 30 minutos. Mientras esté por cobrar puedes anularlo con un motivo. Para procesar las reservas vencidas y devolver esas unidades al inventario, ejecuta desde la raíz del proyecto:
+
+```powershell
+.\backend\.venv\Scripts\python.exe backend\manage.py vencer_reservas
+```
+
+</details>
+
+## PostgreSQL opcional
+
+1. Crea una base dedicada en PostgreSQL 16 y un usuario con acceso a ella. Si el ERP está en ejecución, detén los servicios.
+2. Si aún no existe `backend/.env`, copia [backend/.env.example](backend/.env.example) con ese nombre. Completa `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST` y `POSTGRES_PORT`. Conserva `INTEGRACION_SIMULADA=1`.
+3. Repite la instalación, la carga de datos y la creación del operador en esa base. Inicia los servicios. Los datos de SQLite no se trasladan automáticamente.
+
+Con `POSTGRES_DB` vacío, el backend selecciona SQLite.
+
+## Pruebas
+
+```powershell
+.\scripts\test.ps1
+```
+
+El script revisa las migraciones, ejecuta las pruebas de Django y compila el frontend. Para comprobar también el recorrido de venta con Microsoft Edge instalado, añade Playwright al entorno virtual.
+
+```powershell
+.\backend\.venv\Scripts\python.exe -m pip install playwright
+.\scripts\test.ps1 -Navegador
+```
+
+Para verificar la concurrencia de dos pedidos por la última unidad usa `.\scripts\test.ps1 -Postgres -Navegador` con PostgreSQL configurado y un rol de pruebas con `CREATEDB`. Usa una base exclusiva para pruebas y evita ejecuciones simultáneas. El recorrido en Edge utiliza puertos temporales y una base desechable.
+
+## Solución de problemas
+
+| Síntoma | Qué revisar |
+| --- | --- |
+| PowerShell no encuentra `py` o `npm.cmd` | Reabre la terminal tras la instalación y comprueba las versiones del paso 1. |
+| Aparece la administración de Django | Entra al [panel de ventas](http://127.0.0.1:5173/) con ambos servicios activos. Comprueba que Vite utiliza el puerto 5173. |
+| El acceso falla o devuelve 403 | Verifica la cuenta en la base activa, el permiso de personal y `DJANGO_CSRF_TRUSTED_ORIGINS`. Usa el mismo origen durante toda la sesión. |
+| Un puerto está ocupado | Si ya habías iniciado el proyecto, usa `.\scripts\stop.ps1`. También puedes ejecutar `.\scripts\start.ps1 -PuertoApi 8001 -PuertoWeb 5174` y abrir el panel en el puerto 5174. |
+| No aparecen artículos | Comprueba la base seleccionada, activa la simulación y ejecuta `.\scripts\seed-demo.ps1`. Reinicia los servicios al cambiar `.env`. |
+
+<details>
+<summary>Probar fallos de integración y recuperación</summary>
+
+En `backend/.env`, configura `INTEGRACION_DEMO_INDISPONIBLES=despacho` para simular una interrupción (HTTP 503). Puedes combinar `reserva,cobro,comprobante,despacho,entrega`. Para simular un rechazo de Caja (HTTP 422), usa `INTEGRACION_DEMO_RECHAZAR_COBRO=1`. Reinicia Django, comprueba el error, retira la configuración de fallo y reinicia antes de reintentar.
+
+</details>
 
 ## Objetivo
-Analizar, diseñar y construir un **Producto Mínimo Viable (MVP)** de Ventas Virtuales que permita registrar y dar seguimiento a pedidos por internet, coordinando su atención con Almacén, Clientes, Caja de Ingresos, Comprobantes, Distribución y la Tribu Financiera.
+
+El módulo de la Tribu Ingresos reúne el pedido, sus artículos y el historial de atención. El operador puede distinguir una solicitud pendiente de una venta entregada y comprobar qué referencia corresponde a cada operación.
 
 ## Alcance del MVP
 
-| Incluido | Fuera del alcance (lo resuelven otros módulos o versiones futuras) |
-|----------|---------------------------------------------------------------------|
-| Consulta de productos (catálogo) | Gestión de inventario y movimientos de stock → **Almacén** |
-| Carrito de compras | Confirmación y registro de pagos → **Caja de Ingresos** |
-| Registro de pedidos con detalle | Emisión de comprobantes y Registro de Ventas → **Comprobantes** |
-| Asociación del pedido con el cliente | Gestión de entregas → **Distribución** |
-| Cálculo de subtotales e importe total | Asientos contables → **Tribu Financiera** |
-| Consulta y seguimiento del estado del pedido | Pasarelas bancarias reales, promociones, recomendaciones |
-
-Detalle completo en [`docs/alcance.md`](docs/alcance.md) y [`docs/requisitos.md`](docs/requisitos.md).
+| Área | Función disponible | Dependencia pendiente |
+| --- | --- | --- |
+| Clientes y tienda | Vitrina pública y selección de clientes de prueba en un directorio de solo lectura | Directorio compartido y compra autónoma |
+| Almacén | Catálogo local, búsqueda, edición, fotos mediante URL HTTPS y archivo de artículos en modo demo | Catálogo maestro, saldos y reservas remotas |
+| Caja de Ingresos | Pago único simulado por el saldo exacto en soles | Confirmación externa y conciliación |
+| Comprobantes y Distribución | Referencias locales, historial de despacho y entrega | Emisión fiscal y constancia de entrega externa |
+| Ventas Físicas y Finanzas | Pedidos del canal virtual, indicadores y CSV | Códigos comunes y envío de la operación al Motor Contable |
 
 ## Arquitectura
 
 ```mermaid
 flowchart LR
-    U([Cliente / Personal de ventas]) --> FE
-
-    subgraph VV["Módulo Ventas Virtuales"]
-        FE["Frontend<br/>React + Vite + TS<br/>Tailwind CSS"]
-        BE["Backend<br/>Django REST Framework"]
-        DB[("PostgreSQL<br/>Pedido · Detalle · Estado")]
-        FE -- "HTTP / JSON (Axios)" --> BE
-        BE --> DB
-    end
-
-    BE <-- "API REST" --> ALM[Almacén]
-    BE <-- "API REST" --> CLI[Clientes]
-    BE <-- "API REST" --> CAJ[Caja de Ingresos]
-    BE <-- "API REST" --> COM[Comprobantes]
-    BE <-- "API REST" --> DIS[Distribución]
-    BE <-- "API REST" --> VF[Ventas Físicas]
-    BE -. "operaciones de venta" .-> FIN[Tribu Financiera]
+    U["Visitante u operador"] --> UI["React y TypeScript"]
+    UI -->|Axios| API["Django REST Framework"]
+    API --> S["Servicio de pedidos"]
+    S --> DB[("SQLite o PostgreSQL")]
+    S --> A["Adaptador local"]
+    A --> D["Reserva, pago, comprobante y entrega simulados"]
 ```
 
-Diagramas de contexto, capas, flujo del pedido, modelo de datos y tablas SUNAT en [`docs/arquitectura.md`](docs/arquitectura.md).
+Consulta los [diagramas de la versión ejecutable](docs/ARQUITECTURA_EJECUTABLE.md) y la [matriz de intercambio de datos](docs/INTEGRATION_MATRIX.md). Desactivar la simulación bloquea las operaciones que necesitan un proveedor externo.
 
 ## Stack tecnológico
 
-| Capa | Tecnología | Uso |
-|------|------------|-----|
-| Frontend | React + Vite + TypeScript | Componentes para catálogo, carrito, formularios y tablas |
-| Estilos | Tailwind CSS | Interfaz sencilla y responsive (RNF-01) |
-| Consumo de API | Axios | Comunicación con el backend vía REST |
-| Backend | Python + Django REST Framework | API REST, validaciones y lógica de pedidos |
-| Base de datos | PostgreSQL | Persistencia de pedidos, detalles y estados |
-| Prototipado | Figma | Diseño de pantallas antes de programar |
-| Pruebas de API | Postman | Verificación de los endpoints del CRUD |
-| Versionado | Git + GitHub | Trabajo colaborativo por ramas y Pull Requests |
+El frontend combina React, TypeScript, Vite, Tailwind CSS y estilos propios. El backend usa Django y Django REST Framework. SQLite permite probar el flujo sin instalar un servidor de base de datos. PostgreSQL permite verificar la reserva concurrente de existencias.
 
 ## Estructura del repositorio
 
-```
-ventas-virtuales/
-├── backend/            API REST (Django REST Framework)
-├── frontend/           Aplicación web (React + Vite + TypeScript + Tailwind)
-├── docs/
-│   ├── alcance.md          Alcance, MVP, comparación ERP y consultas al docente
-│   ├── requisitos.md       RF, RNF e historias de usuario
-│   ├── arquitectura.md     Diagramas y modelo de datos
-│   ├── integracion.md      Dependencias y acuerdos con otros módulos
-│   ├── roles.md            Responsabilidades e indicaciones por rol
-│   └── flujo-de-trabajo.md Ramas, commits, Pull Requests y Definition of Done
-└── .github/            Plantillas de Pull Request e Issues
-```
-
-## Primeros pasos
-
-### Requisitos de Windows
-
-- Git para clonar el repositorio.
-- Python 3.13 con el lanzador py y soporte para entornos virtuales.
-- Node.js 20 o superior con npm.
-- PostgreSQL 16 si necesitas reproducir la base de la CI. Para una primera demostración puedes usar SQLite.
-
-Las dependencias de Django, Django REST Framework y el controlador de PostgreSQL están en backend/requirements.txt. React, TypeScript, Vite y Tailwind se instalan a partir del archivo frontend/package-lock.json.
-
-### Instalación
-
-En PowerShell, ejecuta:
-
-~~~powershell
-git clone --branch feat/entrega-ventas-virtuales https://github.com/unsa-fsi-2026b-ventas-virtuales/ventas-virtuales.git
-cd ventas-virtuales
-.\scripts\setup.ps1
-.\scripts\seed-demo.ps1
-~~~
-
-setup.ps1 crea backend/.venv, instala las dependencias, copia backend/.env.example si todavía no existe backend/.env, aplica las migraciones e instala el frontend. seed-demo.ps1 carga 13 artículos, clientes ficticios y un pedido de ejemplo. Puedes repetir la carga sin reponer las existencias de ventas ya realizadas.
-
-Para usar PostgreSQL, crea una base y un rol local. Completa POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST y POSTGRES_PORT en backend/.env y vuelve a ejecutar setup.ps1 y seed-demo.ps1. El rol necesita capacidad para crear una base temporal si vas a ejecutar las pruebas. Mantén INTEGRACION_SIMULADA=1 para la demostración. Con POSTGRES_DB vacío se selecciona SQLite. Los valores de backend/.env son personales y el archivo se excluye de Git.
-
-### Cuenta del equipo y acceso
-
-Para crear un operador en tu instalación:
-
-~~~powershell
-cd backend
-.\.venv\Scripts\python.exe manage.py createsuperuser
-cd ..
-~~~
-
-Elige tu usuario y contraseña. Cada integrante crea su propia cuenta en su base local. Si comparten una instalación, el responsable de esa base puede crear cuentas staff individuales y comunicar las credenciales por privado. El repositorio público solo incluye el ejemplo de configuración.
-
-Desde la raíz, inicia los dos servicios con un comando.
-
-~~~powershell
-.\scripts\start.ps1
-~~~
-
-Detén ambos con `.\scripts\stop.ps1`. Ambos scripts aceptan `-Servicio backend` o `-Servicio frontend`. El arranque comprueba los puertos y guarda registros locales ignorados por Git. Usa la misma carpeta para detenerlos.
-
-Entra al [panel de Ventas Virtuales](http://127.0.0.1:5173/). La [vista de tienda](http://127.0.0.1:5173/tienda) permite explorar los productos activos y ver su disponibilidad sin iniciar sesión. El equipo usa el panel para registrar pedidos asociados a clientes y simular el pago, despacho y entrega. La tienda actual es una vitrina de consulta y el registro del pedido lo realiza el operador.
-
-### Catálogo y prueba rápida
-
-- En el panel el equipo puede buscar y filtrar, crear, editar y archivar artículos de demostración. Puede guardar un enlace HTTPS a una foto. El catálogo conserva los artículos archivados para mantener su historial.
-- El panel muestra las existencias exactas y la vitrina distingue Disponible y Agotado. El catálogo real pertenece a Almacén. Con la simulación desactivada se bloquean las escrituras de artículos.
-- Para probar el flujo, agrega dos teclados de S/ 50.00 antes del IGV. El pedido suma S/ 118.00. Confirma el pago por el total con una referencia ficticia nueva, confirma la reserva, registra el despacho y confirma la entrega.
-- Para comprobar el código ejecuta .\scripts\test.ps1. Para caducar reservas pendientes de pago, ejecuta manage.py vencer_reservas desde backend con el Python de .venv.
-
-Si el navegador no puede conectarse, comprueba que ambos servicios sigan activos y que los puertos 8000 y 5173 estén disponibles. Si aparece un error al iniciar sesión, revisa la cuenta local, backend/.env y DJANGO_CSRF_TRUSTED_ORIGINS. Los comandos deben ejecutarse desde las rutas indicadas.
-
+- [backend](backend/) contiene los modelos, migraciones, validaciones, servicios, API y pruebas.
+- [frontend](frontend/) contiene la tienda, el panel del operador y los estilos.
+- [scripts](scripts/) reúne las herramientas de instalación y verificación en Windows.
+- [docs](docs/) reúne los requisitos, contratos, diagramas y capturas.
+- [deliverables](deliverables/) conserva los materiales académicos y las evidencias de trabajo.
+- [GitHub Actions](.github/workflows/) automatiza las verificaciones del proyecto.
 
 ## Flujo de trabajo
 
-```mermaid
-gitGraph
-    commit id: "inicio"
-    branch develop
-    checkout develop
-    branch feature/crud-pedidos
-    commit id: "modelo Pedido"
-    commit id: "endpoints CRUD"
-    checkout develop
-    merge feature/crud-pedidos
-    checkout main
-    merge develop tag: "v0.1 CRUD"
-```
-
-- `main` → versión estable; solo recibe Pull Requests aprobados.
-- `develop` → integración del trabajo del sprint.
-- `feature/*`, `fix/*`, `docs/*` → ramas de trabajo creadas desde `develop`.
-
-Convenciones completas en [`docs/flujo-de-trabajo.md`](docs/flujo-de-trabajo.md).
+La rama estable es `main`. Los cambios se proponen en ramas de trabajo mediante pull requests con evidencia de prueba y revisión antes de integrar. Consulta las [convenciones del equipo](docs/flujo-de-trabajo.md) y el [tablero de seguimiento](https://github.com/orgs/unsa-fsi-2026b-ventas-virtuales/projects/2/views/2).
 
 ## Equipo y roles
+
+**Universidad Nacional de San Agustín de Arequipa**
+
+Escuela Profesional de Ingeniería de Sistemas, Facultad de Ingeniería de Producción y Servicios
+
+Docente Juan Carlos Juarez Bueno · Metodología Scrum
 
 | Integrante | Rol | Responsabilidad principal |
 |------------|-----|---------------------------|
 | Ponce Llerena Renato Xavier | **Product Owner** | Visión, alcance y prioridades del Product Backlog; valida el diccionario de datos y el MVP |
 | Mayta Quispe Paola Adamari | **Scrum Master** | Facilita la coordinación, el tablero, las actas y la remoción de impedimentos |
-| Bedregal Coaguila Karla Miluska | **DevOps y Arquitectura** | Estructura del monorepo, entornos, integración con el ERP y diccionario de datos |
+| Bedregal Coaguila Karla Miluska | **Arquitectura** | Estructura del monorepo, entornos, integración con el ERP y diccionario de datos |
 | Llaique Chullunquia Jack Franco | **Backend** | Servicios de pedidos, detalle y estados; contratos de intercambio (API REST) |
 | Chavez Cuno Deivick Paul Eddi | **Frontend** | Prototipos y pantallas de catálogo, carrito, registro y consulta de pedidos |
 | Soria Soncco Rodolfo | **QA** | Casos de prueba de pedido, stock, totales, validaciones y cambios de estado |
-| Huaynacho Mango Jerry Anderson | **BI** | Indicadores de pedidos y ventas virtuales; administración del repositorio |
+| Huaynacho Mango Jerry Anderson | **DevOps** | Entornos, automatización, instalación y verificación continua |
 | Quispe Mamani Jose Gabriel | **Patrones de diseño / Referencia ERP** | Patrones de objeto y comparación con flujos de Odoo / SAP Business One |
 
 **Subgrupos de trabajo**
@@ -202,6 +220,8 @@ Indicaciones detalladas para cada rol en [`docs/roles.md`](docs/roles.md).
 
 ## Documentación
 
+[Responsabilidades y evidencias](ROLE_COVERAGE.md) · [Criterios de aceptación](docs/CONTROL_PRODUCTO.md) · [Nueve diccionarios](docs/CONCILIACION_DICCIONARIOS.md) · [Informe de pruebas](docs/TEST_REPORT.md)
+
 | Documento | Contenido |
 |-----------|-----------|
 | [Alcance](docs/alcance.md) | Descripción, MVP, comparación con SAP B1 / Odoo, consultas al docente |
@@ -214,38 +234,3 @@ Indicaciones detalladas para cada rol en [`docs/roles.md`](docs/roles.md).
 ---
 
 <sub>Proyecto académico · UNSA · Fundamentos de Sistemas de Información · 2026-B</sub>
-
-### Contrato y contingencias de integración
-
-El [esquema OpenAPI local](http://127.0.0.1:5173/api/esquema/) documenta las
-rutas principales. En backend/.env puedes configurar
-INTEGRACION_DEMO_INDISPONIBLES=reserva,cobro,comprobante,despacho,entrega
-con solo los servicios que quieras dejar temporalmente fuera de línea. Las
-operaciones afectadas devuelven 503. INTEGRACION_DEMO_RECHAZAR_COBRO=1
-devuelve 422 en la confirmación de pago. Reinicia Django después de cambiar
-la configuración. Retira el fallo y repite la solicitud para demostrar la
-recuperación. Cuando la simulación está desactivada, el sistema informa que
-falta un adaptador externo.
-
-Para ejecutar la prueba reproducible de navegador, instala Microsoft Edge
-y Playwright en el entorno virtual. El script inicia dos servicios en puertos
-locales aleatorios, usa una base de datos desechable y comprueba toda la venta:
-
-~~~powershell
-.\backend\.venv\Scripts\python.exe -m pip install playwright
-.\backend\.venv\Scripts\python.exe scripts\verificar-navegador.py
-~~~
-
-## Verificación por rol y demostración PostgreSQL
-
-Consulta la [matriz de ocho roles](ROLE_COVERAGE.md), el [tablero y alcance](docs/CONTROL_PRODUCTO.md), los [diagramas de ejecución](docs/ARQUITECTURA_EJECUTABLE.md) y la [demo en Swagger con JSON](docs/DEMO_API.md).
-
-Para conservar ventas manuales usa una base PostgreSQL 16 dedicada y vacía. Configura POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST y POSTGRES_PORT en backend/.env antes de ejecutar setup.ps1. Usa INTEGRACION_SIMULADA=1. Aplica la semilla y crea un operador en esa base. Reinicia los procesos tras cambiar el entorno. Una configuración sin POSTGRES_DB usa SQLite.
-
-Para verificar todo automáticamente instala Edge y Playwright como se indica arriba. Usa una cuenta de pruebas con CREATEDB y una base exclusiva para QA, sin otras ejecuciones simultáneas. Django crea y destruye su base de pruebas. El recorrido en Edge crea otra base aleatoria erp_e2e_, aplica migraciones y la elimina al terminar. Los pedidos manuales permanecen en la base configurada.
-
-~~~powershell
-.\scripts\test.ps1 -Postgres -Navegador
-~~~
-
-Sin -Navegador se ejecutan Django y la compilación. Sin -Postgres el recorrido del navegador usa SQLite temporal. El panel de pedidos pagina diez resultados por consulta. GET de clientes, artículos y pedidos admite page y page_size (máximo 100). Sin ambos parámetros conserva la lista original. El CSV y los indicadores consideran el filtro completo.
