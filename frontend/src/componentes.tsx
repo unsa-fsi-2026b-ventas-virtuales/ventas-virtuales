@@ -21,13 +21,34 @@ export const operaciones: Partial<Record<EstadoPedido, string>> = {
 const soles = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
 export const dinero = (valor: string | number) => soles.format(Number(valor));
 
+function extraerMensajes(data: unknown): string[] {
+  if (typeof data === 'string') {
+    const texto = data.trim();
+    return texto && !texto.startsWith('<') ? [texto] : [];
+  }
+  if (Array.isArray(data)) return data.flatMap(extraerMensajes);
+  if (data && typeof data === 'object') return Object.values(data).flatMap(extraerMensajes);
+  return [];
+}
+
 export function mensajeError(error: unknown, alternativo: string): string {
   const data = (error as { response?: { data?: unknown } })?.response?.data;
-  if (data && typeof data === 'object') {
-    const mensajes = Object.values(data).flat().filter((item) => typeof item === 'string');
-    if (mensajes.length) return mensajes.join(' ');
+  const mensajes = extraerMensajes(data);
+  return mensajes.length ? mensajes.join(' ') : alternativo;
+}
+
+export async function mensajeErrorAsync(error: unknown, alternativo: string): Promise<string> {
+  const data = (error as { response?: { data?: unknown } })?.response?.data;
+  if (data instanceof Blob) {
+    try {
+      const parsed = JSON.parse(await data.text()) as unknown;
+      const mensajes = extraerMensajes(parsed);
+      if (mensajes.length) return mensajes.join(' ');
+    } catch {
+      return alternativo;
+    }
   }
-  return alternativo;
+  return mensajeError(error, alternativo);
 }
 
 export type ProductoVitrina = Pick<I1M_ARTICULO,
